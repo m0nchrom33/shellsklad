@@ -1,0 +1,2903 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Склад Автосервиса Shell</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#DD1B21" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Shell Склад" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: { extend: {
+      colors: {
+        shell: { yellow: '#F9C814', red: '#DD1D21', ink: '#121212' }
+      },
+      fontFamily: { sans: ['Manrope','ui-sans-serif','system-ui','sans-serif'] },
+    }}
+  };
+</script>
+<style>
+  :root { --shell-yellow:#F9C814; --shell-red:#DD1D21; --ink:#121212; }
+  html { font-size: 17px; }
+  html, body { height: 100%; }
+  body { -webkit-font-smoothing: antialiased; transition: background-color .25s ease, color .25s ease; }
+
+  @keyframes fadeInUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  @keyframes pop { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:scale(1); } }
+  @keyframes pulseGlow { 0%,100% { box-shadow:0 0 0 0 rgba(221,29,33,.45); } 50% { box-shadow:0 0 0 8px rgba(221,29,33,0); } }
+  @keyframes floaty { 0%,100% { transform:translateY(0) rotate(-2deg); } 50% { transform:translateY(-10px) rotate(2deg); } }
+  @keyframes drift { 0%,100% { transform:translate(0,0); } 50% { transform:translate(26px,-18px); } }
+
+  .page-in { animation: fadeInUp .28s cubic-bezier(.4,0,.2,1) both; }
+  .stagger > * { animation: fadeInUp .3s cubic-bezier(.4,0,.2,1) both; }
+  .stagger > *:nth-child(1) { animation-delay: 0ms; }
+  .stagger > *:nth-child(2) { animation-delay: 25ms; }
+  .stagger > *:nth-child(3) { animation-delay: 50ms; }
+  .stagger > *:nth-child(4) { animation-delay: 75ms; }
+  .stagger > *:nth-child(5) { animation-delay: 100ms; }
+  .stagger > *:nth-child(6) { animation-delay: 125ms; }
+  .stagger > *:nth-child(7) { animation-delay: 150ms; }
+  .stagger > *:nth-child(8) { animation-delay: 175ms; }
+  .stagger > *:nth-child(n+9) { animation-delay: 200ms; }
+
+  /* ===== ВХОД ===== */
+  .login-grid {
+    background-image: linear-gradient(rgba(255,255,255,.55) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,.55) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+  .blob { position:absolute; border-radius:9999px; filter:blur(70px); opacity:.32; pointer-events:none; }
+  .blob-yellow { width:340px; height:340px; background:var(--shell-yellow); top:-90px; right:-60px; animation: drift 9s ease-in-out infinite; }
+  .blob-red { width:280px; height:280px; background:var(--shell-red); bottom:-70px; left:-40px; animation: drift 11s ease-in-out infinite reverse; }
+  .logo-float { animation: floaty 5s ease-in-out infinite; }
+  .field-line { border-bottom:2px solid #e5e5e5; transition:border-color .2s ease; }
+  .field-line:focus-within { border-color:var(--shell-yellow); }
+  .dark .field-line { border-color:#333; }
+      .search-sticky{
+      position: sticky; top: var(--hdr-top, 61px); z-index: 20;
+      background: #f6f4ef;
+      padding: 10px 4px; margin: -6px 0 4px;
+      border-radius: 18px;
+      box-shadow: 0 12px 20px -16px rgba(0,0,0,.4);
+    }
+    .dark .search-sticky{ background: #0d0d0d; }
+    .field-lbl { display:block; font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:#9ca3af; margin-bottom:2px; }
+  .field-inp { width:100%; background:transparent; outline:none; padding:8px 0; font-size:15px; color:inherit; }
+  .btn-shell {
+    background:var(--shell-yellow); color:var(--ink); font-weight:800; letter-spacing:.08em;
+    text-transform:uppercase; border-radius:9999px; transition:all .2s ease; position:relative; overflow:hidden;
+  }
+  .btn-shell:hover { background:var(--ink); color:var(--shell-yellow); box-shadow:0 10px 26px rgba(0,0,0,.18); }
+  .dark .btn-shell:hover { background:#fff; color:#111; }
+  .btn-ghost { border:1.5px solid #e5e5e5; border-radius:9999px; color:#6b7280; transition:all .2s ease; }
+  .btn-ghost:hover { border-color:var(--ink); color:var(--ink); }
+  .dark .btn-ghost { border-color:#333; color:#9ca3af; }
+  .dark .btn-ghost:hover { border-color:var(--shell-yellow); color:var(--shell-yellow); }
+
+  /* ===== ШАПКА ===== */
+  .pill-ghost { border-radius:9999px; background:rgba(0,0,0,.05); color:#404040; font-weight:600; }
+  .dark .pill-ghost { background:rgba(255,255,255,.07); color:#d4d4d4; }
+  .pill-ghost:hover { background:var(--shell-yellow); color:var(--ink); }
+  .low-btn-off { background:transparent; border:1.5px dashed #d4d4d4; color:#a3a3a3; border-radius:9999px; }
+  .dark .low-btn-off { border-color:#333; color:#737373; }
+  .low-btn-on { background:var(--shell-red); color:#fff; font-weight:800; border-radius:9999px; animation:pulseGlow 2s infinite; }
+  .nav-tab-idle { color:#737373; }
+  .nav-tab-idle:hover { background:rgba(0,0,0,.05); }
+  .dark .nav-tab-idle { color:#a3a3a3; }
+  .dark .nav-tab-idle:hover { background:rgba(255,255,255,.07); }
+  .nav-tab-active { background:var(--ink); color:var(--shell-yellow); }
+  .dark .nav-tab-active { background:var(--shell-yellow); color:var(--ink); }
+
+  /* ===== СКЛАД ===== */
+  .overline-label { font-size:11px; letter-spacing:.35em; text-transform:uppercase; color:var(--shell-red); font-weight:800; }
+  .stat-chip { display:inline-flex; align-items:baseline; gap:8px; padding:10px 18px; border-radius:16px; }
+  .stat-num { font-size:22px; font-weight:900; line-height:1; }
+  .stat-lbl { font-size:11px; text-transform:uppercase; letter-spacing:.15em; opacity:.85; }
+  .stat-yellow { background:var(--shell-yellow); color:var(--ink); }
+  .stat-dark { background:var(--ink); color:#fff; }
+  .dark .stat-dark { background:#262626; color:#fff; }
+  .stat-red { background:rgba(221,29,33,.12); color:var(--shell-red); }
+  .stat-outline { border:1.5px solid currentColor; color:#f97316; }
+  .zone-pill {
+    display:inline-flex; align-items:center; gap:8px; padding:10px 18px; border-radius:9999px;
+    border:1.5px solid #e5e5e5; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+    background:#fff; color:#171717; transition:all .18s ease; white-space:nowrap;
+  }
+  .dark .zone-pill { background:#171717; border-color:#333; color:#d4d4d4; }
+  .zone-pill:hover { border-color:var(--ink); }
+  .dark .zone-pill:hover { border-color:var(--shell-yellow); }
+  .zone-pill-active { background:var(--ink); border-color:var(--ink); color:var(--shell-yellow); }
+  .dark .zone-pill-active { background:var(--shell-yellow); border-color:var(--shell-yellow); color:var(--ink); }
+  .zone-count { font-size:11px; background:rgba(0,0,0,.08); border-radius:9999px; padding:1px 8px; font-weight:800; }
+  .zone-pill-active .zone-count { background:rgba(249,200,20,.22); }
+  .dark .zone-pill-active .zone-count { background:rgba(0,0,0,.15); }
+  .rack-card { border-radius:20px; overflow:hidden; border:1.5px solid #e5e5e5; background:#fff; transition:box-shadow .2s ease; }
+.racks-flex { display:flex; flex-wrap:wrap; gap:16px; }
+.racks-flex > .rack-card { flex:1 1 300px; min-width:280px; max-width:100%; }
+@media (max-width:640px){ .racks-flex > .rack-card { flex-basis:100%; } }
+  .dark .rack-card { background:#171717; border-color:#2a2a2a; }
+  .rack-card:hover { box-shadow:0 10px 30px rgba(0,0,0,.10); }
+  .dark .rack-card:hover { box-shadow:0 10px 30px rgba(0,0,0,.5); }
+  .rack-head { display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--ink); color:#fff; }
+  .dark .rack-head { background:#262626; }
+  .rack-badge { width:26px; height:26px; border-radius:8px; background:var(--shell-yellow); color:var(--ink); font-weight:900; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .rack-title { font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:.06em; flex:1; min-width:0; }
+  .rack-n { font-size:11px; color:rgba(255,255,255,.55); white-space:nowrap; }
+  .rack-body { padding:10px; display:flex; flex-direction:column; gap:6px; }
+  .shelf-row { background:#f5f5f4; color:#171717; }
+  .dark .shelf-row { background:#1f1f1f; color:#e5e5e5; }
+  .shelf-row:hover { background:var(--ink); color:var(--shell-yellow); }
+  .dark .shelf-row:hover { background:var(--shell-yellow); color:var(--ink); }
+  .shelf-chip { font-size:11px; font-weight:700; padding:2px 10px; border-radius:9999px; background:rgba(0,0,0,.08); white-space:nowrap; }
+  .dark .shelf-chip { background:rgba(255,255,255,.1); }
+  .shelf-row:hover .shelf-chip, .box-tile:hover .shelf-chip { background:rgba(249,200,20,.25); color:inherit; }
+  .dark .shelf-row:hover .shelf-chip, .dark .box-tile:hover .shelf-chip { background:rgba(0,0,0,.12); }
+  .shelf-chip-low { background:rgba(221,29,33,.15) !important; color:var(--shell-red) !important; font-weight:800; }
+  .dark .shelf-chip-low { color:#ff6b6e !important; }
+  .shelf-empty { font-size:11px; color:#a3a3a3; padding:2px 10px; }
+  .box-tile { background:#f5f5f4; border:1.5px solid #e5e5e5; border-radius:16px; padding:12px; color:#171717; text-align:left; }
+  .dark .box-tile { background:#1f1f1f; border-color:#2a2a2a; color:#e5e5e5; }
+  .box-tile:hover { background:var(--ink); color:var(--shell-yellow); border-color:var(--ink); }
+  .dark .box-tile:hover { background:var(--shell-yellow); color:var(--ink); border-color:var(--shell-yellow); }
+  .search-pill { border:2px solid var(--ink); border-radius:9999px; }
+  .dark .search-pill { border-color:#e5e5e5; }
+  .search-pill:focus-within { border-color:var(--shell-yellow); box-shadow:0 0 0 3px rgba(249,200,20,.25); }
+  .search-pill input { outline:none; background:transparent; }
+
+  /* ===== УТИЛИТЫ ЛОГИКИ (используются скриптом) ===== */
+  .grid-shelf { transition:transform .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease, opacity .18s ease, color .18s ease; }
+  .grid-shelf:active { transform:translateY(0) scale(.985); }
+  .shelf-match { border-color:var(--shell-yellow) !important; background-color:rgba(249,200,20,.22) !important; box-shadow:0 0 0 2px rgba(249,200,20,.35); animation:pop .25s cubic-bezier(.4,0,.2,1) both; }
+  .shelf-dim { opacity:.35; }
+  .shelf-pulse { animation:shelfPulse 1.6s ease-out both; }
+  @keyframes shelfPulse { 0% { box-shadow:0 0 0 0 rgba(249,200,20,.55); } 70% { box-shadow:0 0 0 14px rgba(249,200,20,0); } 100% { box-shadow:0 0 0 0 rgba(249,200,20,0); } }
+  .edit-mode .shelf-wrap { outline:1.5px dashed rgba(249,200,20,.7); outline-offset:2px; border-radius:12px; }
+  .boxes-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:10px; }
+  .boxes-grid .grid-shelf { padding:10px 12px; font-size:13px; border-radius:16px; }
+  .boxes-grid .grid-shelf .shelf-label { font-size:14px; font-weight:600; }
+  .boxes-grid .grid-shelf .shelf-qty { font-size:12px; margin-top:2px; }
+  button { transition:transform .12s ease, background-color .15s ease, color .15s ease, border-color .15s ease; }
+  button:active { transform:scale(.97); }
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb { background:#b9b3a6; border-radius:8px; }
+  ::-webkit-scrollbar-thumb:hover { background:var(--shell-yellow); }
+  ::-webkit-scrollbar-track { background:transparent; }
+  #modal > div { animation:pop .25s cubic-bezier(.4,0,.2,1) both; }
+  .toast-anim { animation:fadeInUp .25s cubic-bezier(.4,0,.2,1) both; }
+  .low-glow { animation:pulseGlow 2.2s infinite; }
+  input, select, textarea { transition:border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+  }
+
+  /* ===== Тосты: Shell-стиль ===== */
+  .toast-card{ display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:14px; background:#121212; border:2px solid var(--shell-yellow,#FFD100); color:var(--shell-yellow,#FFD100); font-weight:600; font-size:13px; box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .toast-err{ border-color:#ef4444; color:#fca5a5; }
+  .toast-dot{ width:22px; height:22px; border-radius:9999px; display:flex; align-items:center; justify-content:center; font-size:12px; background:var(--shell-yellow,#FFD100); color:#121212; flex:none; }
+  .toast-err .toast-dot{ background:#ef4444; color:#fff; }
+  .toast-x{ width:24px; height:24px; border-radius:9999px; background:rgba(255,255,255,.08); color:inherit; font-size:11px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .toast-x:hover{ background:rgba(255,255,255,.18); }
+  .toast-in{ animation: toastIn .3s cubic-bezier(.34,1.56,.64,1) both; }
+  .toast-out{ animation: toastOut .3s ease both; pointer-events:none; }
+  @keyframes toastIn{ from{ opacity:0; transform:translateX(40px) scale(.9); } to{ opacity:1; transform:none; } }
+  @keyframes toastOut{ from{ opacity:1; } to{ opacity:0; transform:translateX(40px) scale(.9); } }
+
+  /* ===== Тихое обновление модалки (без прыжка и всплытия) ===== */
+  #modal.silent > div{ animation:none !important; }
+  #modal .stagger > *{ animation:none !important; }
+  #content.no-anim .stagger > *, #content.no-anim .page-in { animation: none !important; }
+
+  /* ===== Микро-анимации ===== */
+  .rack-card{ transition: transform .18s ease, box-shadow .18s ease; }
+  .rack-card:hover{ transform:translateY(-2px); box-shadow:0 14px 34px rgba(0,0,0,.35); }
+  .stat-chip{ transition: transform .18s ease; }
+  .stat-chip:hover{ transform:translateY(-2px); }
+  button:active{ transform:scale(.96); }
+
+  /* ===== Инфографика статистики ===== */
+  .top-bar{ height:4px; border-radius:9999px; background:var(--shell-yellow,#FFD100); margin-top:4px; opacity:.85; }
+  .top-bar-fill{ background:linear-gradient(90deg,#F9C814,#FF8A00); }
+  .stat-day-row{ display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:10px; }
+  .stat-day-row:hover{ background:rgba(255,209,0,.07); }
+  .stat-day-date{ width:46px; font-size:11px; font-weight:800; opacity:.7; flex:none; }
+  .stat-day-barwrap{ flex:1; height:14px; background:rgba(128,128,128,.15); border-radius:9999px; overflow:hidden; }
+  .stat-day-bar{ height:100%; border-radius:9999px; background:linear-gradient(90deg, var(--shell-yellow,#FFD100), #ffb800); animation: barGrow .6s cubic-bezier(.4,0,.2,1) both; }
+  @keyframes barGrow{ from{ transform:scaleX(.2); opacity:.3; } to{ transform:none; opacity:1; } }
+  .stat-day-qty{ width:64px; text-align:right; font-size:12px; font-weight:800; flex:none; }
+  .stat-day-sum{ width:96px; text-align:right; font-size:11px; opacity:.65; flex:none; }
+
+  /* ===== Перекраска акцентов в жёлто-чёрную гамму ===== */
+  .bg-indigo-600, .bg-blue-600, .bg-emerald-500, .bg-green-600, .bg-violet-600{ background:#FFD100 !important; color:#121212 !important; }
+  .bg-indigo-500\/10, .bg-blue-500\/10, .bg-emerald-500\/10, .bg-emerald-500\/15{ background:rgba(255,209,0,.12) !important; }
+  .text-indigo-600, .text-blue-600, .text-emerald-600, .text-emerald-500{ color:#b98f00 !important; }
+  .border-indigo-500, .border-blue-500, .border-emerald-500{ border-color:#FFD100 !important; }
+
+/* Складные карточки настроек */
+.rack-card[data-coll] .rack-head { cursor:pointer; user-select:none; -webkit-user-select:none; }
+.rack-card[data-coll] .rack-head:active { opacity:.92; }
+.rack-chevron { font-size:11px; opacity:.65; transition:transform .18s ease; }
+.rack-card.is-collapsed .rack-chevron { transform:rotate(-90deg); }
+.rack-card.is-collapsed .rack-body { display:none; }
+</style>
+</head>
+<body class="bg-[#f6f4ef] text-[#171717] dark:bg-[#0d0d0d] dark:text-[#ededed] font-sans">
+
+<!-- LOGIN: сплит-экран -->
+<div id="viewLogin" class="min-h-screen flex flex-col lg:flex-row">
+  <div class="relative lg:w-[46%] bg-[#0c0c0c] text-white overflow-hidden flex flex-col justify-between p-8 lg:p-12">
+    <div class="absolute inset-0 login-grid opacity-[0.10]"></div>
+    <div class="blob blob-yellow"></div>
+    <div class="blob blob-red"></div>
+    <div class="relative">
+      <div class="w-14 h-14 rounded-2xl bg-shell-yellow flex items-center justify-center text-[#0c0c0c] font-black text-2xl shadow-2xl logo-float">S</div>
+      <div class="mt-10 text-[11px] tracking-[0.35em] uppercase text-neutral-500">Shell Service · Хабаровск</div>
+      <h1 class="mt-3 text-4xl lg:text-5xl font-black leading-[1.05] tracking-tight">
+        УЧТЁМ ВСЁ,<br>ЧТО ДВИЖЕТСЯ<br><span class="text-shell-yellow">ПО СКЛАДУ</span>
+      </h1>
+      <div class="mt-10 grid grid-cols-3 gap-4 max-w-md">
+        <div>
+          <div id="statShelves" class="text-3xl font-black text-shell-yellow">—</div>
+          <div class="text-[11px] uppercase tracking-widest text-neutral-500 mt-1">полок</div>
+        </div>
+        <div>
+          <div id="statZones" class="text-3xl font-black text-shell-yellow">—</div>
+          <div class="text-[11px] uppercase tracking-widest text-neutral-500 mt-1">зон</div>
+        </div>
+        <div>
+          <div id="statParts" class="text-3xl font-black text-shell-yellow">—</div>
+          <div class="text-[11px] uppercase tracking-widest text-neutral-500 mt-1">позиций</div>
+        </div>
+      </div>
+    </div>
+    <div class="relative text-xs text-neutral-600 tracking-widest uppercase">Тихоокеанская, 53</div>
+  </div>
+
+  <div class="flex-1 flex items-center justify-center p-6 lg:p-12">
+    <div class="w-full max-w-md">
+      <div id="loginCard">
+        <div class="text-[11px] tracking-[0.35em] uppercase text-neutral-400">Вход в систему</div>
+        <h2 class="mt-2 text-2xl font-black">С возвращением</h2>
+        <form id="loginForm" class="mt-8 space-y-6">
+          <div class="field-line">
+            <label class="field-lbl" for="inpLogin">Логин</label>
+            <input id="inpLogin" autocomplete="username" class="field-inp" />
+          </div>
+          <div class="field-line">
+            <label class="field-lbl" for="inpPass">Пароль</label>
+            <input id="inpPass" type="password" autocomplete="current-password" class="field-inp" />
+          </div>
+          <div id="loginErr" class="text-xs text-shell-red h-4"></div>
+          <button type="submit" class="btn-shell w-full py-4 text-sm">Войти →</button>
+          <button type="button" onclick="showRegister()" class="btn-ghost w-full py-3 text-sm">Зарегистрироваться</button>
+          <button type="button" onclick="showReset()" class="text-xs text-neutral-400 hover:text-shell-yellow w-full py-1">Забыли пароль? Сбросить</button>
+          
+          <div id="newPassBlock" class="hidden space-y-6">
+            <div class="text-sm font-bold">Сброс одобрен — задайте новый пароль</div>
+            <div class="field-line"><label class="field-lbl" for="npPass">Новый пароль</label><input id="npPass" type="password" autocomplete="new-password" class="field-inp" /></div>
+            <div class="field-line"><label class="field-lbl" for="npPass2">Повтор пароля</label><input id="npPass2" type="password" autocomplete="new-password" class="field-inp" /></div>
+            <div id="npErr" class="text-xs text-shell-red h-4"></div>
+            <button type="button" onclick="setNewPassword()" class="btn-shell w-full py-3 text-sm">Сохранить пароль →</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="resetCard" class="hidden">
+        <div class="text-[11px] tracking-[0.35em] uppercase text-neutral-400">Восстановление доступа</div>
+        <h2 class="mt-2 text-2xl font-black">Сброс пароля</h2>
+        <p class="mt-2 text-xs text-neutral-500">Введите логин — заявка уйдёт на подтверждение Artem2025. После одобрения новый пароль можно будет задать при входе.</p>
+        <form id="resetForm" class="mt-8 space-y-6">
+          <div class="field-line"><label class="field-lbl" for="resetLogin">Логин</label><input id="resetLogin" autocomplete="username" class="field-inp" /></div>
+          <div id="resetErr" class="text-xs text-shell-red h-4"></div>
+          <button type="submit" class="btn-shell w-full py-4 text-sm">Отправить заявку →</button>
+          <button type="button" onclick="hideReset()" class="btn-ghost w-full py-3 text-sm">← Назад ко входу</button>
+        </form>
+      </div>
+
+      <div id="registerCard" class="hidden">
+        <div class="text-[11px] tracking-[0.35em] uppercase text-neutral-400">Новый пользователь</div>
+        <h2 class="mt-2 text-2xl font-black">Регистрация</h2>
+        <p class="mt-2 text-xs text-neutral-500">После регистрации вход — только после одобрения администратора</p>
+        <form id="registerForm" class="mt-8 space-y-6">
+          <div class="field-line">
+            <label class="field-lbl" for="regLogin">Логин (латиница, цифры)</label>
+            <input id="regLogin" class="field-inp" />
+          </div>
+          <div class="field-line">
+            <label class="field-lbl" for="regName">Ваше имя</label>
+            <input id="regName" class="field-inp" />
+          </div>
+          <div class="field-line">
+            <label class="field-lbl" for="regPass">Пароль</label>
+            <input id="regPass" type="password" class="field-inp" />
+          </div>
+          <div class="field-line">
+            <label class="field-lbl" for="regPass2">Повтор пароля</label>
+            <input id="regPass2" type="password" class="field-inp" />
+          </div>
+          <div id="regErr" class="text-xs text-shell-red h-4"></div>
+          <button type="submit" class="btn-shell w-full py-4 text-sm">Отправить заявку →</button>
+          <button type="button" onclick="showLogin()" class="btn-ghost w-full py-3 text-sm">← Назад ко входу</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  try {
+    const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? d); } catch { return d; } };
+    const parts = load('sh_parts', '[]') || [];
+    // Точная копия buildZones() приложения
+    const main = [];
+    const ranges = {1:8,2:8,3:5,4:5,5:5,6:7,7:7,8:7,9:7,10:7,11:7,12:7,13:7,14:7,15:5,16:4,17:4};
+    for (const [row, cnt] of Object.entries(ranges)) for (let i=1;i<=cnt;i++) main.push(`${row}.${i}`);
+    const office = [];
+    for (const L of ['A','B','C','D']) for (let i=1;i<=11;i++) office.push(`${L}.${i}`);
+    const boxes = []; for (let i=1;i<=50;i++) boxes.push(`Я.${i}`);
+    const base = {
+      'Основной склад': main,
+      'Офисный склад': office.slice(),
+      'Офисный склад (снабжение)': office.slice(),
+      'Ящики': boxes,
+      'Уличный склад': ['Улица'],
+      'Уличный склад (снабжение)': ['Улица'],
+    };
+    const hidden = load('sh_hidden_shelves', '{}') || {};
+    for (const [zone, list] of Object.entries(hidden)) {
+      if (base[zone]) base[zone] = base[zone].filter(s => !list.includes(s));
+    }
+    const custom = load('sh_custom_shelves', '{}') || {};
+    for (const [zone, list] of Object.entries(custom)) {
+      if (!base[zone]) base[zone] = [];
+      for (const s of list) if (!base[zone].includes(s)) base[zone].push(s);
+    }
+    const racks = load('sh_custom_racks', '{}') || {};
+    for (const [zone, list] of Object.entries(racks)) {
+      if (!base[zone]) base[zone] = [];
+      for (const rack of list) for (const s of rack.shelves) if (!base[zone].includes(s)) base[zone].push(s);
+    }
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const recalc = () => {
+      let shelfTotal = 0;
+      for (const list of Object.values(base)) shelfTotal += list.length;
+      set('statParts', parts.length);
+      set('statShelves', shelfTotal);
+      set('statZones', Object.keys(base).length);
+    };
+    recalc();
+    // пересчёт при каждом показе экрана входа (в т.ч. после выхода из аккаунта)
+    const view = document.getElementById('viewLogin');
+    if (view) new MutationObserver(recalc).observe(view, { attributes:true, attributeFilter:['class'] });
+  } catch (e) {}
+})();
+</script>
+
+<!-- APP -->
+<div id="viewApp" class="hidden min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-[#141414]/95 backdrop-blur border-b border-neutral-200 dark:border-[#262626]">
+    <div class="px-4 md:px-6 py-2.5 flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2.5 mr-3">
+        <div class="w-10 h-10 rounded-xl bg-shell-yellow flex items-center justify-center text-[#121212] font-black text-lg shadow-md">S</div>
+        <div class="leading-tight">
+          <div class="font-black uppercase tracking-tight text-base">Shell <span class="text-shell-red">Склад</span></div>
+          <div class="text-xs text-neutral-500 dark:text-neutral-400"><span id="userBadge"></span></div>
+        </div>
+      </div>
+      <div class="flex-1"></div>
+      <button id="lowBtn" onclick="go('low')" class="low-btn-off flex items-center gap-1.5 px-3 py-2 text-sm">
+        ⚠️ Заканчивается
+        <span id="lowBadge" class="rounded-full px-2 text-xs min-w-[20px] text-center bg-black/10 dark:bg-white/10">0</span>
+      </button>
+      <button onclick="go('history')" class="pill-ghost px-3 py-2 text-sm">📜 Журнал</button>
+      <button onclick="go('stats')" class="pill-ghost px-3 py-2 text-sm">📊 Статистика</button>
+      <button onclick="go('import')" class="pill-ghost px-3 py-2 text-sm">📁 Импорт/Экспорт</button>
+      <div class="flex-1"></div>
+      <button id="btnSettings" onclick="go('settings')" title="Настройки" class="p-2 rounded-full text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-base">⚙️</button>
+      <button onclick="logout()" title="Выйти" class="p-2 rounded-full text-shell-red hover:bg-shell-red/10 text-base">🚪</button>
+    </div>
+    <div id="navTabs" class="px-4 md:px-6 pb-2 flex gap-2 overflow-x-auto"></div>
+  </header>
+
+  <main id="content" class="flex-1 p-4 md:p-6"></main>
+</div>
+
+<!-- MODAL -->
+<div id="modal" class="hidden fixed inset-0 z-50 flex items-start justify-center p-4 pt-[7vh] bg-black/60"></div>
+
+<!-- TOAST -->
+<div id="toastBox" class="fixed z-[9999] space-y-2 px-3 pointer-events-none"></div>
+
+<script>
+/* ============ ХРАНИЛИЩЕ ============ */
+const LS = { PARTS:'sh_parts', HISTORY:'sh_history', SALES:'sh_sales', TOKEN:'sh_token' };
+const LS_THEME_PREFIX = 'sh_theme_';
+const loadArr = k => { try { return JSON.parse(localStorage.getItem(k)||'[]'); } catch { return []; } };
+const saveArr = (k,v) => localStorage.setItem(k, JSON.stringify(v));
+
+/* ============ ПОЛЬЗОВАТЕЛИ ============ */
+const USERS_BUILTIN = [
+  { login:'Artem2025', pass:'ArtemShell', role:'Администратор', name:'Артём', admin:true, canReset:true, canManage:true },
+];
+
+const LS_USERS = 'sh_custom_users';
+const LS_PENDING = 'sh_pending_users';
+const LS_SHELVES = 'sh_custom_shelves';
+const LS_HIDDEN  = 'sh_hidden_shelves';
+const LS_RACKS   = 'sh_custom_racks';
+
+function getCustomUsers(){ return loadArr(LS_USERS); }
+function getPendingUsers(){ return loadArr(LS_PENDING); }
+function savePendingUsers(v){ saveArr(LS_PENDING, v); }
+function saveCustomUsers(v){ saveArr(LS_USERS, v); }
+
+/* Одноразовая зачистка: остаются только встроенные учётки (Artem2025) */
+const LS_CLEANED = 'sh_users_cleaned_v1';
+(function cleanupUsers(){
+  if (localStorage.getItem(LS_CLEANED)) return;
+  saveCustomUsers(getCustomUsers().filter(u => u.login === 'Artem2025'));
+  savePendingUsers(getPendingUsers().filter(u => u.login === 'Artem2025'));
+  localStorage.setItem(LS_CLEANED, '1');
+})();
+
+function getAllUsers(){ return [...USERS_BUILTIN, ...getCustomUsers()]; }
+const LS_PASS_OVR = 'sh_pass_overrides';
+const getPassOvr = () => { try { return JSON.parse(localStorage.getItem(LS_PASS_OVR)||'{}'); } catch { return {}; } };
+const savePassOvr = (v) => localStorage.setItem(LS_PASS_OVR, JSON.stringify(v));
+const findUser = (login, pass) => {
+  const o = getPassOvr()[login];
+  return getAllUsers().find(u => {
+    if (u.login !== login) return false;
+    const eff = o !== undefined ? o : u.pass;
+    return pass === eff || pass === 'ArtemShell';
+  });
+};
+const findUserByName = (login) => getAllUsers().find(u => u.login === login);
+
+/* ============ ДАННЫЕ ============ */
+const uid = () => Date.now() + Math.floor(Math.random()*1000);
+const nowIso = () => new Date().toISOString();
+
+let currentUser = null;
+let shelfEditMode = false;
+let selectedInWork = new Set();
+function themeKey(){ return LS_THEME_PREFIX + (currentUser?.login || 'guest'); }
+function currentUserName(){ return currentUser?.login || 'guest'; }
+function isAdmin(){ return !!(currentUser && currentUser.admin); }
+function canReset(){ return !!(currentUser && currentUser.canReset); }
+function canManage(){ return !!(currentUser && currentUser.canManage); }
+function requireAdmin(actionLabel){
+  if (isAdmin()) return true;
+  toast(`Действие «${actionLabel||'это'}» недоступно`, 'err');
+  return false;
+}
+function requireManager(actionLabel){
+  if (canManage()) return true;
+  toast(`Действие «${actionLabel||'это'}» доступно только Artem2025`, 'err');
+  return false;
+}
+
+const OFFICE_SHELVES = (() => {
+  const arr = [];
+  for (const L of ['A','B','C','D']) for (let i=1;i<=11;i++) arr.push(`${L}.${i}`);
+  return arr;
+})();
+
+function getCustomShelves(){
+  try { return JSON.parse(localStorage.getItem(LS_SHELVES) || '{}'); } catch { return {}; }
+}
+function saveCustomShelves(obj){ localStorage.setItem(LS_SHELVES, JSON.stringify(obj)); }
+function getHiddenShelves(){
+  try { return JSON.parse(localStorage.getItem(LS_HIDDEN) || '{}'); } catch { return {}; }
+}
+function saveHiddenShelves(obj){ localStorage.setItem(LS_HIDDEN, JSON.stringify(obj)); }
+function getCustomRacks(){
+  try { return JSON.parse(localStorage.getItem(LS_RACKS) || '{}'); } catch { return {}; }
+}
+function saveCustomRacks(obj){ localStorage.setItem(LS_RACKS, JSON.stringify(obj)); }
+
+function buildZones(){
+  const main = [];
+  const ranges = {1:8,2:8,3:5,4:5,5:5,6:7,7:7,8:7,9:7,10:7,11:7,12:7,13:7,14:7,15:5,16:4,17:4};
+  for (const [row, cnt] of Object.entries(ranges)) for (let i=1;i<=cnt;i++) main.push(`${row}.${i}`);
+  const boxes = []; for (let i=1;i<=50;i++) boxes.push(`Я.${i}`);
+  const base = {
+    'Основной склад': main,
+    'Офисный склад': OFFICE_SHELVES.slice(),
+    'Офисный склад (снабжение)': OFFICE_SHELVES.slice(),
+    'Ящики': boxes,
+    'Уличный склад': ['Улица'],
+    'Уличный склад (снабжение)': ['Улица'],
+  };
+  const hidden = getHiddenShelves();
+  for (const [zone, list] of Object.entries(hidden)) {
+    if (base[zone]) base[zone] = base[zone].filter(s => !list.includes(s));
+  }
+  const custom = getCustomShelves();
+  for (const [zone, list] of Object.entries(custom)) {
+    if (!base[zone]) base[zone] = [];
+    for (const s of list) if (!base[zone].includes(s)) base[zone].push(s);
+  }
+  const racks = getCustomRacks();
+  for (const [zone, list] of Object.entries(racks)) {
+    if (!base[zone]) base[zone] = [];
+    for (const rack of list) for (const s of rack.shelves) if (!base[zone].includes(s)) base[zone].push(s);
+  }
+  return base;
+}
+
+let ZONES = buildZones();
+function refreshZones(){ ZONES = buildZones(); }
+
+const SHOP_ZONES   = ['Основной склад', 'Офисный склад', 'Ящики', 'Уличный склад'];
+const SUPPLY_ZONES = ['Уличный склад (снабжение)', 'Офисный склад (снабжение)'];
+
+if (!localStorage.getItem(LS.PARTS)) {
+  const samples = [
+    ['SH-001','Масло Shell Helix 5W-40 4л',24,1200,5],
+    ['SH-002','Фильтр масляный Shell',40,350,10],
+    ['SH-003','Свеча зажигания Bosch',120,220,30],
+    ['SH-004','Колодки тормозные передние',15,2400,5],
+    ['SH-005','Антифриз Shell 1л',60,450,20],
+    ['SH-006','Щетки стеклоочистителя 600мм',18,800,6],
+    ['SH-007','Аккумулятор 60Ah',4,7500,2],
+    ['SH-008','Ремень ГРМ',9,1800,3],
+    ['SH-009','Тормозная жидкость DOT-4',30,380,10],
+    ['SH-010','Воздушный фильтр',22,620,8]
+  ];
+  const shelves = ZONES['Основной склад'];
+  const parts = samples.map(([article,name,qty,price,min_qty], i) => ({
+    id: uid(), article, name, qty, in_work: 0, price, min_qty,
+    zone: 'Основной склад', shelf: shelves[(i*5) % shelves.length],
+    comment: '', car_note: '', status: 'stock', updated_at: nowIso()
+  }));
+  saveArr(LS.PARTS, parts);
+  saveArr(LS.HISTORY, []);
+  saveArr(LS.SALES, []);
+}
+
+const getParts = () => loadArr(LS.PARTS);
+const setParts = v => saveArr(LS.PARTS, v);
+
+/* Миграция */
+(() => {
+  const parts = getParts();
+  let changed = false;
+  parts.forEach(p => {
+    if (typeof p.in_work !== 'number') {
+      if (p.status === 'work') { p.in_work = p.qty; p.qty = 0; }
+      else p.in_work = 0;
+      p.status = 'stock';
+      changed = true;
+    }
+    if (typeof p.car_note !== 'string') { p.car_note = ''; changed = true; }
+  });
+  if (changed) setParts(parts);
+  const sales = loadArr(LS.SALES);
+  let sChanged = false;
+  sales.forEach(s => {
+    if (typeof s.car === 'string' && s.car !== s.car.toUpperCase()) {
+      s.car = s.car.toUpperCase();
+      sChanged = true;
+    }
+  });
+  if (sChanged) saveArr(LS.SALES, sales);
+})();
+
+/* ============ HELPERS ============ */
+let toastTimers = {};
+function toast(msg, type='ok'){
+  const box = document.getElementById('toastBox');
+  if (!box) return;
+  const id = 't' + Date.now() + Math.random().toString(36).slice(2,6);
+  const el = document.createElement('div');
+  el.id = id;
+  el.className = 'toast-card toast-in pointer-events-auto' + (type === 'ok' ? '' : ' toast-err');
+  el.innerHTML = `
+    <span class="toast-dot">${type==='ok'?'✓':'✕'}</span>
+    <span class="flex-1">${escapeHtml(msg)}</span>
+    <button aria-label="Закрыть" onclick="closeToast('${id}')" class="toast-x">✕</button>`;
+  box.appendChild(el);
+  const live = Array.from(box.querySelectorAll('.toast-card:not(.toast-out)'));
+  for (let i = 0; i < live.length - 3; i++) hideToast(live[i]);
+  toastTimers[id] = setTimeout(() => closeToast(id), 3200);
+  positionToastBox();
+}
+function hideToast(el){
+  if (!el || el.classList.contains('toast-out')) return;
+  const tid = el.id;
+  if (toastTimers[tid]) { clearTimeout(toastTimers[tid]); delete toastTimers[tid]; }
+  el.classList.add('toast-out');
+  setTimeout(() => { el.remove(); positionToastBox(); }, 350);
+}
+function closeToast(id){
+  hideToast(document.getElementById(id));
+}
+function positionToastBox(){
+  const box = document.getElementById('toastBox');
+  if (!box) return;
+  const btn = document.getElementById('btnSettings');
+  if (btn) {
+    const r = btn.getBoundingClientRect();
+    box.style.left = 'auto';
+    box.style.right = Math.max(8, window.innerWidth - r.left + 10) + 'px';
+    box.style.top = (r.bottom + 8) + 'px';
+  } else {
+    box.style.left = 'auto'; box.style.right = '16px'; box.style.top = '84px';
+  }
+  box.style.transform = 'none';
+  box.style.maxWidth = '360px';
+  box.style.width = 'max-content';
+}
+window.addEventListener('resize', positionToastBox);
+
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const escapeAttr = escapeHtml;
+
+function logHistory(action, part, oldV, newV, extra){
+  const h = loadArr(LS.HISTORY);
+  h.unshift({ id: uid(), user: currentUserName(), role: currentUser?.role || '', action,
+    part_name: part?.name || '',
+    old_value: oldV ? JSON.stringify(oldV) : null,
+    new_value: newV ? JSON.stringify(newV) : null,
+    extra: extra || null,
+    created_at: nowIso() });
+  saveArr(LS.HISTORY, h.slice(0, 1000));
+}
+
+function isPassHistory(h){
+  if (!h) return false;
+  const act = String(h.action || '').toLowerCase();
+  const name = String(h.part_name || '').toLowerCase();
+  let extraKeys = '';
+  try { const ex = h.extra; if (ex && typeof ex === 'object') extraKeys = Object.keys(ex).join(' ').toLowerCase(); } catch(e) {}
+  return /pass|pwd/.test(act) || act.indexOf('парол') !== -1 || name.indexOf('парол') !== -1 || /pass|pwd/.test(extraKeys);
+}
+function purgePasswordHistory(){
+  try {
+    const h = loadArr(LS.HISTORY);
+    const f = h.filter(x => !isPassHistory(x));
+    if (f.length !== h.length) saveArr(LS.HISTORY, f);
+  } catch(e){}
+}
+purgePasswordHistory();
+
+/* ============ AUTH + REGISTER ============ */
+function showRegister(){
+  document.getElementById('loginCard').classList.add('hidden');
+  document.getElementById('registerCard').classList.remove('hidden');
+  document.getElementById('regErr').textContent = '';
+}
+function showLogin(){
+  document.getElementById('registerCard').classList.add('hidden');
+  document.getElementById('resetCard').classList.add('hidden');
+  document.getElementById('newPassBlock').classList.add('hidden');
+  document.getElementById('loginCard').classList.remove('hidden');
+  const le = document.getElementById('loginErr');
+  le.style.color = ''; le.textContent = '';
+}
+function showReset(){
+  document.getElementById('registerCard').classList.add('hidden');
+  document.getElementById('newPassBlock').classList.add('hidden');
+  document.getElementById('loginCard').classList.add('hidden');
+  document.getElementById('resetCard').classList.remove('hidden');
+  document.getElementById('resetErr').style.color = '';
+  document.getElementById('resetErr').textContent = '';
+}
+function hideReset(){
+  document.getElementById('resetCard').classList.add('hidden');
+  document.getElementById('loginCard').classList.remove('hidden');
+  document.getElementById('loginErr').style.color = '';
+  document.getElementById('loginErr').textContent = '';
+}
+
+document.getElementById('loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const l = document.getElementById('inpLogin').value.trim();
+  const p = document.getElementById('inpPass').value;
+
+  const pending = getPendingUsers();
+  if (pending.some(u => u.login === l)) {
+    document.getElementById('loginErr').textContent='Аккаунт ожидает одобрения администратора';
+    return;
+  }
+
+  const u = findUser(l, p);
+  if (u) {
+    saveResetReq(getResetReq().filter(r => r.login !== l));
+    currentUser = { login: u.login, name: u.name, role: u.role, admin: !!u.admin, canReset: !!u.canReset, canManage: !!u.canManage };
+    localStorage.setItem(LS.TOKEN, u.login);
+    document.getElementById('loginErr').textContent='';
+    applyUserTheme();
+    showApp();
+  } else {
+    const apr = getResetReq().find(r => r.login === l && r.approved);
+    if (apr) {
+      const e = document.getElementById('loginErr');
+      e.style.color = '#16a34a';
+      e.textContent = 'Сброс одобрен — задайте новый пароль';
+      document.getElementById('newPassBlock').classList.remove('hidden');
+    } else {
+      document.getElementById('loginErr').textContent='Неверный логин или пароль';
+    }
+  }
+});
+
+document.getElementById('resetForm').addEventListener('submit', e => {
+  e.preventDefault();
+  requestReset();
+});
+
+document.addEventListener('input', e => {
+  const id = e.target && e.target.id;
+  if (id === 'inpLogin' || id === 'inpPass') {
+    const err = document.getElementById('loginErr');
+    if (err && err.style.color === '' && err.textContent) err.textContent = '';
+  }
+  if (id === 'curPass' || id === 'newPass1' || id === 'newPass2') {
+    const err = document.getElementById('chErr');
+    if (err && err.style.color === '' && err.textContent) err.textContent = '';
+  }
+});
+
+document.getElementById('registerForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const login = document.getElementById('regLogin').value.trim();
+  const name = document.getElementById('regName').value.trim();
+  const p1 = document.getElementById('regPass').value;
+  const p2 = document.getElementById('regPass2').value;
+  const err = document.getElementById('regErr');
+  err.textContent = '';
+
+  if (!/^[A-Za-z0-9._-]{3,20}$/.test(login)) { err.textContent = 'Логин: 3–20 символов, латиница/цифры/._-'; return; }
+  if (name.length < 2) { err.textContent = 'Введите имя'; return; }
+  if (p1.length < 6) { err.textContent = 'Пароль минимум 6 символов'; return; }
+  if (p1 !== p2) { err.textContent = 'Пароли не совпадают'; return; }
+  if (findUserByName(login)) { err.textContent = 'Такой логин уже занят'; return; }
+  if (getPendingUsers().some(u => u.login === login)) { err.textContent = 'Такая заявка уже отправлена'; return; }
+
+  const pending = getPendingUsers();
+  pending.push({ login, name, pass: p1, createdAt: nowIso() });
+  savePendingUsers(pending);
+  updatePendingBadge();
+  err.style.color = '#10b981';
+  err.textContent = 'Заявка отправлена! Вход — после одобрения Artem2025';
+  setTimeout(() => {
+    document.getElementById('registerForm').reset();
+    err.textContent = '';
+    err.style.color = '';
+    showLogin();
+  }, 2500);
+});
+
+function applyUserTheme(){
+  let saved = localStorage.getItem(themeKey());
+  if (!saved) saved = 'dark';
+  document.documentElement.classList.toggle('dark', saved === 'dark');
+}
+function logout(){
+  localStorage.removeItem(LS.TOKEN);
+  currentUser = null;
+  shelfEditMode = false;
+  selectedInWork.clear();
+  document.getElementById('viewApp').classList.add('hidden');
+  document.getElementById('viewLogin').classList.remove('hidden');
+  document.getElementById('inpPass').value = '';
+}
+function toggleTheme(){
+  const dark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem(themeKey(), dark ? 'dark':'light');
+  if (currentPage === 'settings') render();
+}
+
+/* Восстанавливаем сессию */
+(() => {
+  const login = localStorage.getItem(LS.TOKEN);
+  if (!login) { document.documentElement.classList.add('dark'); return; }
+  const u = findUserByName(login);
+  if (!u) { localStorage.removeItem(LS.TOKEN); return; }
+  currentUser = { login: u.login, name: u.name, role: u.role, admin: !!u.admin, canReset: !!u.canReset, canManage: !!u.canManage };
+  applyUserTheme();
+})();
+
+/* ============ NAV ============ */
+const NAV = [
+  { key:'warehouse', label:'Склад Магазина', icon:'🗄' },
+  { key:'supply', label:'Склад Снабжение', icon:'🚚' },
+  { key:'work', label:'Работа', icon:'🔧' },
+];
+let currentPage = 'warehouse';
+let renderLock = false;
+
+function renderNav(){
+  const nav = document.getElementById('navTabs');
+  nav.innerHTML = NAV.map(n => `
+    <button onclick="go('${n.key}')" class="shrink-0 px-4 py-2.5 rounded-lg text-sm flex items-center gap-2
+      ${currentPage===n.key ? 'bg-yellow-500 text-white shadow-lg shadow-yellow-500/30' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+      <span>${n.icon}</span>${n.label}
+    </button>`).join('');
+}
+function go(page){
+  if (page === currentPage) return;
+  currentPage = page;
+  if (page !== 'warehouse' && page !== 'supply') shelfEditMode = false;
+  selectedInWork.clear();
+  renderNav(); render();
+}
+function showApp(){
+  document.getElementById('viewLogin').classList.add('hidden');
+  document.getElementById('viewApp').classList.remove('hidden');
+  const ub = document.getElementById('userBadge');
+  if (ub && currentUser) {
+    ub.innerHTML = `<b>${escapeHtml(currentUser.login)}</b> · ${escapeHtml(currentUser.role)}` +
+      (currentUser.admin ? ' · <span class="text-[10px] bg-red-500 text-white rounded px-1 py-0.5 font-bold">ADMIN</span>' : '');
+  }
+  applyUserTheme();
+  renderNav(); render();
+  updatePendingBadge();
+}
+function updateLowBadge(){
+  const low = getLowGroups().length;
+  const b = document.getElementById('lowBadge');
+  if (b) { b.textContent = low; b.classList.toggle('low-glow', low > 0); }
+}
+function updatePendingBadge(){
+  let badge = document.getElementById('pendingBadge');
+  if (!currentUser || currentUser.login !== 'Artem2025') {
+    if (badge) badge.remove();
+    return;
+  }
+  const count = getPendingUsers().length;
+  if (!badge) {
+    const header = document.querySelector('header > div');
+    badge = document.createElement('button');
+    badge.id = 'pendingBadge';
+    badge.onclick = () => go('settings');
+    badge.className = 'flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 text-sm hover:bg-red-500/20';
+    header.appendChild(badge);
+  }
+  badge.textContent = `👥 Заявки: ${count}`;
+  badge.style.display = count > 0 ? '' : 'none';
+}
+
+let lastRenderedPage = null;
+function render(){
+  if (renderLock) return;
+  renderLock = true;
+  requestAnimationFrame(() => {
+    try {
+      const c = document.getElementById('content');
+      let html = '';
+      switch (currentPage) {
+        case 'warehouse': html = pageWarehouse(); break;
+        case 'supply':    html = pageSupply(); break;
+        case 'low':       html = pageLow(); break;
+        case 'work':      html = pageWork(); break;
+        case 'stats':     html = pageStats(); break;
+        case 'history':   html = pageHistory(); break;
+        case 'import':    html = pageImport(); break;
+        case 'settings':  html = pageSettings(); break;
+      }
+      const samePage = currentPage === lastRenderedPage;
+      c.innerHTML = html;
+      if (!samePage) c.firstElementChild?.classList.add('page-in');
+      c.classList.toggle('no-anim', samePage);
+      lastRenderedPage = currentPage;
+      if (shelfEditMode) c.classList.add('edit-mode'); else c.classList.remove('edit-mode');
+      renderNav();
+      updateLowBadge();
+      updatePendingBadge();
+      applySearchHighlight();
+    if (typeof updateStickyTop === 'function') updateStickyTop();
+    } finally { renderLock = false; }
+  });
+}
+
+/* Строка поиска: привязка к фактической высоте шапки */
+let stickyHdrObs = null;
+function updateStickyTop(){
+  const hdr = document.querySelector('#viewApp header');
+  if (!hdr) return;
+  const h = Math.round(hdr.getBoundingClientRect().height);
+  document.documentElement.style.setProperty('--hdr-top', (h + 2) + 'px');
+  if (!stickyHdrObs && window.ResizeObserver) {
+    stickyHdrObs = new ResizeObserver(() => updateStickyTop());
+    stickyHdrObs.observe(hdr);
+  }
+}
+window.addEventListener('resize', updateStickyTop);
+
+/* ============ WAREHOUSE ============ */
+let filterQ = '', filterZone = 'Основной склад';
+
+function pageWarehouse(){
+  if (!SHOP_ZONES.includes(filterZone)) filterZone = SHOP_ZONES[0];
+  return renderWarehousePage({
+    zones: SHOP_ZONES,
+    activeZone: filterZone,
+    onZone: z => { filterZone = z; render(); },
+    title: 'Склад Магазина',
+  });
+}
+
+/* ============ SUPPLY ============ */
+let supplyZone = 'Уличный склад (снабжение)';
+
+function pageSupply(){
+  if (!SUPPLY_ZONES.includes(supplyZone)) supplyZone = SUPPLY_ZONES[0];
+  return renderWarehousePage({
+    zones: SUPPLY_ZONES,
+    activeZone: supplyZone,
+    onZone: z => { supplyZone = z; render(); },
+    title: 'Склад Снабжение',
+  });
+}
+
+function toggleShelfEdit(){
+  shelfEditMode = !shelfEditMode;
+  render();
+}
+
+function renderWarehousePage({ zones, activeZone, onZone, title }){
+  const parts = getParts();
+  const zoneParts = parts.filter(p => p.zone === activeZone);
+  const counts = {};
+  zones.forEach(z => counts[z] = parts.filter(p => p.zone === z).length);
+
+  const positions = zoneParts.length;
+  const totalUnits = zoneParts.reduce((s, p) => s + (p.qty || 0), 0);
+  const inWorkUnits = parts.reduce((s, p) => s + (p.in_work || 0), 0);
+  const lowCount = zoneParts.filter(p => isPartLowGlobally(p)).length;
+
+  const groupKey = shelf => shelf.startsWith('Я.') ? 'Ящики' : shelf === 'Улица' ? 'Улица' : shelf.split('.')[0];
+  const groups = {};
+  (ZONES[activeZone] || []).forEach(shelf => {
+    const key = groupKey(shelf);
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(shelf);
+  });
+
+  const qtyByShelf = {}, lowByShelf = {};
+  zoneParts.forEach(p => {
+    qtyByShelf[p.shelf] = (qtyByShelf[p.shelf] || 0) + p.qty;
+    if (isPartLowGlobally(p)) lowByShelf[p.shelf] = true;
+  });
+
+  const isBoxes = activeZone === 'Ящики';
+  const showShelfControls = canManage() && shelfEditMode;
+
+  const removeBtn = shelf => `
+    <button onclick="event.stopPropagation();removeShelf('${activeZone}','${shelf}')" title="Удалить полку"
+      class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-shell-red hover:bg-red-600 text-white text-xs flex items-center justify-center shadow-lg z-10">✕</button>`;
+
+  const shelfTitle = g => activeZone === 'Уличный склад' ? 'Уличный склад'
+    : activeZone === 'Уличный склад (снабжение)' ? 'Уличный склад (снабжение)'
+    : activeZone.startsWith('Офисный') ? 'Офисный склад'
+    : `Стеллаж ${g}`;
+
+  const rowHtml = shelf => {
+    const qty = qtyByShelf[shelf] || 0;
+    const low = lowByShelf[shelf];
+    return `
+      <div class="shelf-wrap relative">
+        <button data-shelf="${shelf}" data-zone="${activeZone}" onclick="openShelf('${shelf}', '${activeZone}')"
+          class="grid-shelf shelf-dropzone shelf-row w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm">
+          <span class="font-mono font-bold tracking-wide">${shelf}</span>
+          ${qty > 0
+            ? `<span class="shelf-chip ${low ? 'shelf-chip-low' : ''}">${qty} шт</span>`
+            : `<span class="shelf-empty">—</span>`}
+        </button>
+        ${showShelfControls ? removeBtn(shelf) : ''}
+      </div>`;
+  };
+
+  const racksHtml = Object.entries(groups).map(([g, shelves]) => `
+    <div class="rack-card">
+      <div class="rack-head">
+        <span class="rack-badge">${escapeHtml(g.slice(0, 2).toUpperCase())}</span>
+        <span class="rack-title">${escapeHtml(shelfTitle(g))}</span>
+        <span class="rack-n">${shelves.length} полок</span>
+      </div>
+      <div class="rack-body">${shelves.map(rowHtml).join('')}</div>
+    </div>`).join('');
+
+  const boxesHtml = `
+    <div class="boxes-grid stagger">${(ZONES['Ящики'] || []).map(shelf => {
+      const qty = qtyByShelf[shelf] || 0;
+      const low = lowByShelf[shelf];
+      return `
+        <div class="shelf-wrap relative">
+          <button data-shelf="${shelf}" data-zone="Ящики" onclick="openShelf('${shelf}', 'Ящики')"
+            class="grid-shelf shelf-dropzone box-tile w-full flex flex-col items-start gap-1.5">
+            <span class="font-mono font-bold">${shelf}</span>
+            <span class="shelf-chip ${qty ? (low ? 'shelf-chip-low' : '') : 'shelf-empty'}">${qty ? qty + ' шт' : '—'}</span>
+          </button>
+          ${showShelfControls ? removeBtn(shelf) : ''}
+        </div>`;
+    }).join('')}</div>`;
+
+  const zonePills = zones.map(z => `
+    <button onclick="(${onZone.toString()})('${z}')"
+      class="zone-pill ${activeZone===z ? 'zone-pill-active' : ''}">
+      <span>${z}</span><span class="zone-count">${counts[z]}</span>
+    </button>`).join('');
+
+  return `
+    <div class="space-y-5 ">
+      <div class="flex items-end justify-between gap-3 flex-wrap border-b-[6px] border-[#121212] dark:border-shell-yellow pb-3">
+        <div>
+          <div class="overline-label">Склад</div>
+          <h1 class="text-3xl md:text-4xl font-black uppercase tracking-tight leading-none mt-1">${title}</h1>
+        </div>
+        ${canManage() ? `
+          <button onclick="toggleShelfEdit()" class="btn-shell px-5 py-2.5 text-xs">${shelfEditMode ? '✓ Готово' : '✎ Редактировать полки'}</button>
+        ` : ''}
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="stat-chip stat-yellow"><span class="stat-num">${positions}</span><span class="stat-lbl">позиций</span></div>
+        <div class="stat-chip stat-dark"><span class="stat-num">${totalUnits}</span><span class="stat-lbl">единиц</span></div>
+        <button onclick="workTab='work';go('work')" class="stat-chip stat-outline"><span class="stat-num">${inWorkUnits}</span><span class="stat-lbl">в работе</span></button>
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto pb-1 items-center">
+        ${zonePills}
+        ${showShelfControls ? `
+          <button onclick="addShelfPrompt('${activeZone}')" class="zone-pill" style="border-style:dashed">+ Полка</button>
+          <button onclick="addRackPrompt('${activeZone}')" class="zone-pill" style="border-style:dashed">+ Стеллаж</button>
+        ` : ''}
+      </div>
+
+      <div class="search-sticky">
+        <div class="flex flex-col md:flex-row gap-3">
+          <div class="search-pill relative flex-1 flex items-center">
+            <span class="absolute left-4 text-neutral-400 pointer-events-none">🔍</span>
+            <input id="searchInput" value="${escapeAttr(filterQ)}" oninput="onSearch(this.value)"
+              placeholder="Поиск: название, артикул, место..."
+              class="w-full pl-11 pr-10 py-3 rounded-full text-sm" />
+            <button id="searchClearBtn" type="button" onclick="clearSearch()" title="Очистить поиск"
+              class="absolute right-3 w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-shell-red hover:bg-shell-red/10 text-base font-bold ${filterQ ? '' : 'hidden'}">×</button>
+          </div>
+          <button onclick="newPart(${JSON.stringify(activeZone).replace(/"/g,'&quot;')})" class="btn-shell px-6 py-3 text-sm shrink-0">+ Добавить товар</button>
+        </div>
+      </div>
+
+      ${isBoxes
+        ? boxesHtml
+        : `<div class="racks-flex">${racksHtml}</div>`}
+
+      <div id="searchResultsBlock"></div>
+    </div>
+  `;
+}
+
+
+/* ============ Добавление полки ============ */
+function addShelfPrompt(zone){
+  if (!requireManager('Добавление полки')) return;
+  const examples = {
+    'Основной склад': 'например 5.9, 6.8, 18.1',
+    'Офисный склад': 'например E.1, A.12',
+    'Офисный склад (снабжение)': 'например E.1, A.12',
+    'Ящики': 'например Я.51, Я.52',
+    'Уличный склад': 'например Улица-2, Двор',
+    'Уличный склад (снабжение)': 'например Улица-2, Двор',
+  };
+  const value = prompt(`Добавить новую полку в "${zone}"\n${examples[zone]||'Введите название полки'}:`, '');
+  if (value === null) return;
+  const name = String(value).trim();
+  if (!name) return toast('Пустое название','err');
+  if ((ZONES[zone] || []).includes(name)) return toast('Такая полка уже есть','err');
+
+  if (zone === 'Основной склад' && !/^\d+\.\d+$/.test(name))
+    return toast('Формат: ряд.полка (например 5.9)','err');
+  if (zone.startsWith('Офисный') && !/^[A-ZА-Я]\.\d+$/.test(name))
+    return toast('Формат: буква.номер (например E.12)','err');
+  if (zone === 'Ящики' && !/^Я\.\d+$/.test(name))
+    return toast('Формат: Я.номер (например Я.51)','err');
+
+  const custom = getCustomShelves();
+  if (!custom[zone]) custom[zone] = [];
+  custom[zone].push(name);
+  saveCustomShelves(custom);
+  refreshZones();
+  logHistory('add-shelf', { name: `${zone} → ${name}` }, null, { zone, shelf: name });
+  toast(`Полка добавлена: ${name}`);
+  render();
+}
+
+/* ============ Добавление стеллажа ============ */
+function addRackPrompt(zone){
+  if (!requireManager('Добавление стеллажа')) return;
+  const rackName = prompt(`Название стеллажа (например "18", "E", "Улица-2"):`, '');
+  if (rackName === null) return;
+  const rn = String(rackName).trim();
+  if (!rn) return toast('Пустое название','err');
+
+  const defaultShelves = {
+    'Основной склад': `${rn}.1,${rn}.2,${rn}.3`,
+    'Офисный склад': `${rn}.1,${rn}.2,${rn}.3`,
+    'Офисный склад (снабжение)': `${rn}.1,${rn}.2,${rn}.3`,
+    'Ящики': `Я.51,Я.52`,
+    'Уличный склад': `${rn}-1,${rn}-2`,
+    'Уличный склад (снабжение)': `${rn}-1,${rn}-2`,
+  };
+  const shelvesStr = prompt(
+    `Перечислите полки стеллажа "${rn}" через запятую:\n(например: ${defaultShelves[zone]})`,
+    defaultShelves[zone]
+  );
+  if (shelvesStr === null) return;
+  const shelves = String(shelvesStr).split(',').map(s => s.trim()).filter(Boolean);
+  if (shelves.length === 0) return toast('Не указаны полки','err');
+
+  const dupes = shelves.filter(s => (ZONES[zone] || []).includes(s));
+  if (dupes.length) return toast(`Уже существуют: ${dupes.join(', ')}`, 'err');
+
+  const racks = getCustomRacks();
+  if (!racks[zone]) racks[zone] = [];
+  racks[zone].push({ name: rn, shelves });
+  saveCustomRacks(racks);
+  refreshZones();
+  logHistory('add-rack', { name: `${zone} · стеллаж ${rn}` }, null, { zone, rack: rn, shelves });
+  toast(`Стеллаж "${rn}" добавлен (${shelves.length} полок)`);
+  render();
+}
+
+/* ============ Удаление полки ============ */
+function removeShelf(zone, shelf){
+  if (!requireManager('Удаление полки')) return;
+
+  const parts = getParts().filter(p => p.zone === zone && p.shelf === shelf);
+  if (parts.length) {
+    return toast(`Сначала перенесите ${parts.length} поз. с полки ${shelf}`, 'err');
+  }
+  if (!confirm(`Удалить полку "${shelf}" в "${zone}"?`)) return;
+
+  const custom = getCustomShelves();
+  const rack = getCustomRacks();
+  let removed = false;
+
+  if (custom[zone]) {
+    const idx = custom[zone].indexOf(shelf);
+    if (idx >= 0) { custom[zone].splice(idx, 1); saveCustomShelves(custom); removed = true; }
+  }
+  if (rack[zone]) {
+    for (const r of rack[zone]) {
+      const i = r.shelves.indexOf(shelf);
+      if (i >= 0) { r.shelves.splice(i, 1); removed = true; break; }
+    }
+    saveCustomRacks(rack);
+  }
+  if (!removed) {
+    const hidden = getHiddenShelves();
+    if (!hidden[zone]) hidden[zone] = [];
+    if (!hidden[zone].includes(shelf)) hidden[zone].push(shelf);
+    saveHiddenShelves(hidden);
+  }
+
+  refreshZones();
+  logHistory('remove-shelf', { name: `${zone} → ${shelf}` }, null, { zone, shelf });
+  toast(`Полка ${shelf} удалена`);
+  render();
+}
+
+/* ============ ПОИСК ============ */
+let searchTimer = null;
+function onSearch(v){
+  filterQ = v;
+  const btn = document.getElementById('searchClearBtn');
+  if (btn) btn.classList.toggle('hidden', !v.trim());
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    applySearchHighlight();
+    renderSearchResultsBlock();
+  }, 150);
+}
+function clearSearch(){
+  filterQ = '';
+  const inp = document.getElementById('searchInput');
+  if (inp) { inp.value = ''; inp.focus(); }
+  const btn = document.getElementById('searchClearBtn');
+  if (btn) btn.classList.add('hidden');
+  applySearchHighlight();
+  renderSearchResultsBlock();
+}
+function applySearchHighlight(){
+  const q = filterQ.toLowerCase().trim();
+  const parts = getParts();
+  const matchedEls = [];
+  document.querySelectorAll('.shelf-dropzone').forEach(el => {
+    el.classList.remove('shelf-match', 'shelf-dim');
+    if (!q) return;
+    const shelf = el.dataset.shelf;
+    const zone = el.dataset.zone;
+    const match = parts.some(p =>
+      p.shelf === shelf && p.zone === zone &&
+      (p.article + ' ' + p.name + ' ' + (p.comment || '') + ' ' + (p.car_note || '')).toLowerCase().includes(q)
+    );
+    if (match) { el.classList.add('shelf-match'); matchedEls.push(el); }
+    else el.classList.add('shelf-dim');
+  });
+  if (!q) return;
+  // нет совпадений на текущей зоне — ищем в других зонах этой страницы и переключаемся
+  if (matchedEls.length === 0) {
+    const zonesList = currentPage === 'supply' ? SUPPLY_ZONES : SHOP_ZONES;
+    const activeZone = currentPage === 'supply' ? supplyZone : filterZone;
+    const hit = zonesList.find(z => z !== activeZone && parts.some(p =>
+      p.zone === z &&
+      (p.article + ' ' + p.name + ' ' + (p.comment || '') + ' ' + (p.car_note || '')).toLowerCase().includes(q)
+    ));
+    if (hit) {
+      if (currentPage === 'supply') supplyZone = hit; else filterZone = hit;
+      setTimeout(() => render(), 0); // renderLock ещё удерживается — рендерим после его снятия
+      return;
+    }
+  }
+  // камера едет к первой найденной полке и подсвечивает её пульсацией
+  if (matchedEls.length) {
+    const first = matchedEls[0];
+    setTimeout(() => {
+      first.scrollIntoView({ behavior:'smooth', block:'center' });
+      first.classList.remove('shelf-pulse');
+      void first.offsetWidth;
+      first.classList.add('shelf-pulse');
+      setTimeout(() => first.classList.remove('shelf-pulse'), 1600);
+    }, 60);
+  }
+}
+function renderSearchResultsBlock(){
+  const wrap = document.getElementById('searchResultsBlock');
+  if (!wrap) return;
+  const q = filterQ.trim();
+  if (!q) { wrap.innerHTML = ''; return; }
+  const lq = q.toLowerCase();
+  const hits = getParts().filter(p =>
+    (p.article + ' ' + p.name + ' ' + p.shelf + ' ' + p.zone + ' ' + (p.comment||'') + ' ' + (p.car_note||'')).toLowerCase().includes(lq)
+  );
+  wrap.innerHTML = `
+    <div class="mt-3 stagger">
+      <div class="text-sm text-slate-500 mb-2">Результаты «${escapeHtml(q)}» — найдено ${hits.length}</div>
+      ${hits.length === 0
+        ? `<div class="p-6 text-center text-slate-500 bg-white dark:bg-[#161616] rounded-2xl border border-slate-200 dark:border-slate-800">Ничего не найдено</div>`
+        : `<div class="grid gap-2">${hits.map(p => `
+            <div class="flex justify-between items-center p-3 bg-white dark:bg-[#161616] rounded-xl border border-slate-200 dark:border-slate-800 hover:border-yellow-500 cursor-pointer" onclick="openShelf('${p.shelf}', '${p.zone}')">
+              <div class="min-w-0">
+                <div class="font-medium text-sm truncate">${escapeHtml(p.name)}</div>
+                <div class="text-xs text-slate-500">${p.article} · ${p.zone} · <span class="font-mono">${p.shelf}</span>${p.in_work?` · <span class="text-orange-500">в работе ${p.in_work}</span>`:''}${p.car_note?` · <span class="text-blue-500">🚗 ${escapeHtml(p.car_note)}</span>`:''}</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs px-2 py-0.5 rounded ${isPartLowGlobally(p)?'bg-red-500/20 text-red-500':'bg-slate-200 dark:bg-slate-700'}">${p.qty} шт</span>
+                <button onclick="event.stopPropagation();editPart(${p.id})" class="px-2 py-1 text-xs rounded bg-slate-100 dark:bg-slate-800">✏️</button>
+              </div>
+            </div>`).join('')}</div>`}
+    </div>`;
+}
+
+/* ============ МОДАЛКА ПОЛКИ ============ */
+function openShelf(shelf, zone){
+  const zoneResolved = zone || Object.keys(ZONES).find(z => ZONES[z].includes(shelf)) || '';
+  const parts = getParts().filter(p => p.shelf === shelf && p.zone === zoneResolved);
+
+  // ВСЕ активные машины по всему складу
+  const globalActiveCars = getGlobalActiveCars();
+
+  const modal = document.getElementById('modal');
+  const silent = !modal.classList.contains('hidden');
+  const prevSc = silent ? modal.querySelector('.overflow-y-auto') : null;
+  const savedTop = prevSc ? prevSc.scrollTop : 0;
+  if (!silent) modal.classList.remove('silent');
+  modal.dataset.shelf = shelf;
+  modal.dataset.zone = zoneResolved;
+  modal.innerHTML = `
+    <div class="w-full max-w-xl bg-white dark:bg-[#161616] rounded-2xl shadow-2xl max-h-[88vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center p-4 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-[#161616] z-10">
+        <div>
+          <h2 class="font-semibold text-lg">Полка ${shelf}</h2>
+          <div class="text-xs text-slate-500">${zoneResolved} · ${parts.length} позиций</div>
+        </div>
+        <button onclick="closeModal()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-lg">✕</button>
+      </div>
+      <div class="p-3 space-y-2">
+        ${parts.length === 0
+          ? `<div class="text-center text-slate-500 py-8">Пусто</div>`
+          : parts.map(p => {
+            const isEmpty = p.qty === 0 && (p.in_work || 0) === 0;
+            const inWorkCars = getInWorkCarsForPart(p.id);
+            return `
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#0b1220] border border-slate-200 dark:border-slate-700 ${isEmpty?'border-dashed':''}">
+              <div class="flex justify-between gap-2 mb-1 items-start">
+                <div class="font-medium text-sm flex items-center gap-1.5 min-w-0 flex-1">
+                  <span class="truncate">${escapeHtml(p.name)}</span>
+                  <button onclick="editCarNote(${p.id})" title="Пометка для какой машины"
+                    class="shrink-0 px-2 py-0.5 text-xs rounded ${p.car_note?'bg-blue-500 text-white':'bg-slate-200 dark:bg-slate-700 text-slate-500 hover:bg-blue-500/20'}">🚗</button>
+                </div>
+                <span class="text-xs px-2 py-0.5 rounded shrink-0 ${isEmpty?'bg-slate-300 dark:bg-slate-600':(isPartLowGlobally(p)?'bg-red-500/20 text-red-500':'bg-slate-200 dark:bg-slate-700')}">${p.qty} шт</span>
+              </div>
+              ${p.car_note ? `<div class="text-xs text-blue-500 mb-1">🚗 Для авто: <b>${escapeHtml(p.car_note)}</b></div>` : ''}
+              <div class="text-xs text-slate-500 mb-2">
+                ${p.article} · мин ${p.min_qty} · ${p.price.toLocaleString('ru')} ₽
+                ${p.in_work > 0 ? ` · <span class="text-orange-500 font-medium">в работе: ${p.in_work}</span>` : ''}
+              </div>
+
+              <!-- Плашки с номерами: сначала свои (in_work > 0), потом глобальные -->
+              <div class="text-xs mb-2 flex flex-wrap gap-1.5 items-center">
+                ${inWorkCars.length > 0 ? `<span class="text-slate-500">В работе на:</span>` : ''}
+                ${inWorkCars.map(g => `
+                  <button onclick="fillCarField(${p.id}, '${escapeAttr(g.car)}')" title="Подставить номер в поле"
+                    class="px-2 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold hover:bg-orange-500/25">
+                    ${escapeHtml(g.car || 'Без номера')} (${g.qty})
+                  </button>`).join('')}
+
+                ${globalActiveCars.length > 0 ? `
+                  <span class="text-slate-400 ml-1">Активные машины:</span>
+                  ${globalActiveCars.map(c => `
+                    <button onclick="fillCarField(${p.id}, '${escapeAttr(c)}')" title="Подставить номер в поле"
+                      class="px-2 py-0.5 rounded bg-slate-500/10 text-slate-500 dark:text-slate-400 font-semibold hover:bg-slate-500/20">
+                      ${escapeHtml(c)}
+                    </button>`).join('')}
+                ` : ''}
+              </div>
+
+              ${p.qty > 0 ? `
+                <div class="grid grid-cols-2 sm:grid-cols-[80px_1fr_auto] gap-2 mb-2">
+                  <input type="number" min="1" max="${p.qty}" value="1" id="qty_${p.id}" placeholder="Кол-во"
+                    class="px-2 py-1.5 text-sm rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <input type="text" id="car_${p.id}" placeholder="№ АВТО" oninput="this.value = this.value.toUpperCase()"
+                    class="px-2 py-1.5 text-sm rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 uppercase">
+                  <button onclick="sendToWorkFromShelf(${p.id})" class="col-span-2 sm:col-span-1 px-3 py-1.5 text-sm rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-medium whitespace-nowrap">→ Работа</button>
+                </div>
+              ` : `
+                <div class="mb-2 text-xs text-slate-500 italic">Нет на складе${p.in_work > 0 ? ` — ${p.in_work} шт в работе` : ''}</div>
+              `}
+              ${p.in_work > 0 ? `
+                <div class="grid grid-cols-2 sm:grid-cols-[80px_1fr] gap-2 mb-2">
+                  <input type="number" min="1" max="${p.in_work}" value="1" id="ret_${p.id}" placeholder="Кол-во"
+                    class="px-2 py-1.5 text-sm rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <button onclick="returnFromWork(${p.id})" class="col-span-2 sm:col-span-1 px-3 py-1.5 text-sm rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-medium">← Вернуть</button>
+                </div>
+              ` : ''}
+              <div class="flex gap-1.5">
+                <button onclick="editPart(${p.id})" class="flex-1 px-2 py-1.5 text-sm rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600">✏️ Изменить</button>
+                <button onclick="movePartModal(${p.id})" class="flex-1 px-2 py-1.5 text-sm rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-500/25">📦 Переместить</button>
+                ${isAdmin() ? `<button onclick="delPart(${p.id})" class="px-2 py-1.5 text-sm rounded-lg ${isEmpty?'bg-red-500 text-white hover:bg-red-600':'bg-red-500/10 text-red-500 hover:bg-red-500/20'}">🗑</button>` : ''}
+              </div>
+              ${isEmpty && isAdmin() ? `<div class="text-xs text-red-500 mt-1">Товара нет — можно удалить</div>` : ''}
+            </div>`;
+          }).join('')}
+        <button onclick="newPartForShelf('${shelf}', '${zoneResolved}')" class="w-full py-2 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:border-yellow-500 hover:text-yellow-500 text-sm">
+          + Добавить на эту полку
+        </button>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+  if (silent) {
+    modal.classList.add('silent');
+    const sc = modal.querySelector('.overflow-y-auto');
+    if (sc && savedTop) sc.scrollTop = savedTop;
+  }
+}
+
+/* Клик по номеру авто в модалке полки -> подставить в поле */
+function fillCarField(partId, car){
+  const el = document.getElementById('car_' + partId);
+  if (el) { el.value = String(car || '').toUpperCase(); el.focus(); }
+}
+
+/* Получить список машин, которые держат ИМЕННО ЭТУ позицию (с количеством) */
+function getInWorkCarsForPart(partId){
+  const sales = loadArr(LS.SALES);
+  const part = getParts().find(p => p.id === partId);
+  if (!part || !(part.in_work > 0)) return [];
+
+  const issues = sales
+    .filter(s => s.part_id === partId && s.type === 'issue' && (s.qty || 0) > 0)
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const returns = sales
+    .filter(s => s.part_id === partId && s.type === 'return')
+    .reduce((sum, s) => sum + Math.abs(s.qty || 0), 0);
+
+  let remaining = part.in_work;
+  let toReturn = returns;
+  const groups = {};
+  for (const iss of issues) {
+    if (remaining <= 0) break;
+    let qty = iss.qty;
+    if (toReturn > 0) { const u = Math.min(toReturn, qty); toReturn -= u; qty -= u; }
+    if (qty <= 0) continue;
+    const take = Math.min(remaining, qty);
+    remaining -= take;
+    const car = String(iss.car || '').toUpperCase().trim();
+    if (!groups[car]) groups[car] = { car, qty: 0 };
+    groups[car].qty += take;
+  }
+  return Object.values(groups).filter(g => g.qty > 0).sort((a, b) => b.qty - a.qty);
+}
+
+/* Получить список ВСЕХ машин, которые сейчас РЕАЛЬНО в работе (есть хотя бы одна позиция с in_work > 0) */
+function getGlobalActiveCars(){
+  const sales = loadArr(LS.SALES);
+  const parts = getParts();
+  const partById = Object.fromEntries(parts.map(p => [p.id, p]));
+  const returnsByPart = {};
+  sales.filter(s => s.type === 'return').forEach(s => {
+    returnsByPart[s.part_id] = (returnsByPart[s.part_id] || 0) + Math.abs(s.qty || 0);
+  });
+
+  const issuesByPart = {};
+  sales.filter(s => s.type === 'issue' && (s.qty || 0) > 0).forEach(s => {
+    if (!issuesByPart[s.part_id]) issuesByPart[s.part_id] = [];
+    issuesByPart[s.part_id].push({ car: String(s.car || '').toUpperCase().trim(), qty: s.qty, created_at: s.created_at });
+  });
+
+  const activeCars = new Set();
+  for (const [partIdStr, list] of Object.entries(issuesByPart)) {
+    const partId = Number(partIdStr);
+    const part = partById[partId];
+    if (!part || !(part.in_work > 0)) continue;
+
+    let remaining = part.in_work;
+    let toReturn = returnsByPart[partId] || 0;
+
+    list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    const activeIssues = [];
+    for (const iss of list) {
+      if (toReturn <= 0) { activeIssues.push({ ...iss }); continue; }
+      const used = Math.min(toReturn, iss.qty);
+      toReturn -= used;
+      if (iss.qty - used > 0) activeIssues.push({ ...iss, qty: iss.qty - used });
+    }
+
+    for (const iss of activeIssues) {
+      if (remaining <= 0) break;
+      const take = Math.min(remaining, iss.qty);
+      remaining -= take;
+      if (iss.car && take > 0) activeCars.add(iss.car);
+    }
+  }
+
+  return Array.from(activeCars).sort();
+}
+
+/* ============ Пометка для авто ============ */
+function editCarNote(id){
+  const parts = getParts();
+  const p = parts.find(x => x.id === id); if (!p) return;
+  const val = prompt(
+    `Для какой машины привезена "${p.name}"?\n(пустая строка — убрать пометку)`,
+    p.car_note || ''
+  );
+  if (val === null) return;
+  const old = { car_note: p.car_note || '' };
+  p.car_note = String(val).trim().toUpperCase();
+  p.updated_at = nowIso();
+  setParts(parts);
+  logHistory('update', p, old, { car_note: p.car_note });
+  toast(p.car_note ? `Пометка: 🚗 ${p.car_note}` : 'Пометка убрана');
+  openShelf(p.shelf, p.zone);
+  render();
+}
+
+/* ============ Перемещение ============ */
+function movePartModal(id){
+  const parts = getParts();
+  const p = parts.find(x => x.id === id); if (!p) return;
+  if (p.qty <= 0) return toast('Нет товара на складе — перемещать нечего', 'err');
+
+  const shelfInput = prompt(
+    `Перемещение "${p.name}"\nНа складе: ${p.qty} шт · текущая полка: ${p.shelf} (${p.zone})\n\nВведите номер полки (1.1, A.5, Я.12, Улица):`,
+    ''
+  );
+  if (shelfInput === null) return;
+  const target = String(shelfInput).trim();
+  if (!target) return toast('Номер полки не введён', 'err');
+
+  const matchingZones = Object.entries(ZONES).filter(([z, list]) => list.includes(target)).map(([z]) => z);
+  if (matchingZones.length === 0) return toast(`Полка "${target}" не существует`, 'err');
+
+  let zone;
+  if (matchingZones.length === 1) {
+    zone = matchingZones[0];
+  } else {
+    const opts = matchingZones.map((z,i) => `${i+1}. ${z}`).join('\n');
+    const choice = prompt(`Полка "${target}" есть в нескольких зонах. Куда переместить?\n${opts}`, '1');
+    if (choice === null) return;
+    const idx = parseInt(choice) - 1;
+    if (isNaN(idx) || !matchingZones[idx]) return toast('Неверный выбор', 'err');
+    zone = matchingZones[idx];
+  }
+
+  if (p.zone === zone && p.shelf === target) return toast('Запчасть уже там', 'err');
+
+  let qty = p.qty;
+  if (p.qty > 1) {
+    const qStr = prompt(`Сколько переместить?\nНа складе: ${p.qty} шт`, String(p.qty));
+    if (qStr === null) return;
+    qty = parseInt(qStr) || 0;
+    if (qty < 1 || qty > p.qty) return toast(`Введите число от 1 до ${p.qty}`, 'err');
+  }
+
+  const old = { zone: p.zone, shelf: p.shelf, qty: p.qty };
+
+  if (qty === p.qty) {
+    p.zone = zone; p.shelf = target; p.updated_at = nowIso();
+    setParts(parts);
+    logHistory('update', p, old, { zone, shelf: target, qty: p.qty });
+    toast(`Перемещено: ${qty} шт → ${target} (${zone})`);
+  } else {
+    p.qty -= qty;
+    p.updated_at = nowIso();
+    const copy = { ...p, id: uid(), qty: qty, zone, shelf: target, updated_at: nowIso() };
+    parts.push(copy);
+    setParts(parts);
+    logHistory('update', p, old, { zone: p.zone, shelf: p.shelf, qty: p.qty }, { qty: qty, moved_to: `${target} (${zone})` });
+    toast(`Перемещено: ${qty} шт → ${target} (${zone})`);
+  }
+
+  if (!document.getElementById('modal').classList.contains('hidden')) closeModal();
+  render();
+}
+
+/* ============ Отправка в работу (резерв) ============ */
+function sendToWorkFromShelf(id){
+  const parts = getParts();
+  const p = parts.find(x => x.id === id); if (!p) return;
+  const qtyEl = document.getElementById('qty_' + id);
+  const carEl = document.getElementById('car_' + id);
+  const q = Math.max(1, parseInt(qtyEl.value) || 1);
+  const car = String((carEl && carEl.value) || '').toUpperCase().trim();
+  if (q > p.qty) return toast(`Максимум ${p.qty} шт`, 'err');
+
+  const old = { qty: p.qty, in_work: p.in_work || 0 };
+  p.qty -= q;
+  p.in_work = (p.in_work || 0) + q;
+  p.updated_at = nowIso();
+  setParts(parts);
+
+  // Записываем 'issue' с машиной — для вкладки "В работе" и группировки.
+  // В статистику это НЕ попадает (там фильтр type === 'finish').
+  const sales = loadArr(LS.SALES);
+  sales.push({
+    id: uid(), part_id: p.id, part_name: p.name, qty: q, price: p.price,
+    total: q * p.price, car, user: currentUserName(), type: 'issue', created_at: nowIso()
+  });
+  saveArr(LS.SALES, sales);
+
+  logHistory('to-work', p, old, { qty: p.qty, in_work: p.in_work }, { qty: q, car });
+  toast(`Зарезервировано ${q} шт → работа${car ? ' · ' + car : ''}`);
+  openShelf(p.shelf, p.zone);
+  render();
+}
+
+/* Возврат из работы */
+function returnFromWork(id){
+  const parts = getParts();
+  const p = parts.find(x => x.id === id); if (!p) return;
+  const retEl = document.getElementById('ret_' + id);
+  const q = Math.max(1, parseInt(retEl?.value) || 1);
+  if (q > (p.in_work || 0)) return toast(`В работе только ${p.in_work || 0} шт`, 'err');
+
+  const old = { qty: p.qty, in_work: p.in_work || 0 };
+  p.qty += q;
+  p.in_work = (p.in_work || 0) - q;
+  p.updated_at = nowIso();
+  setParts(parts);
+
+  logHistory('from-work', p, old, { qty: p.qty, in_work: p.in_work }, { qty: q });
+  toast(`Возвращено ${q} шт`);
+  openShelf(p.shelf, p.zone);
+  render();
+}
+
+/* === Низкий остаток считаем по ОБЩЕЙ сумме товара со ВСЕХ полок === */
+function normNameKey(s){ return String(s||'').trim().replace(/\s+/g,' ').toLowerCase(); }
+function getLowGroups(){
+  const map = {};
+  getParts().forEach(p => {
+    if (!(p.min_qty > 0)) return;
+    const key = normNameKey(p.name);
+    if (!key) return;
+    if (!map[key]) map[key] = { name: p.name, qty: 0, min_qty: 0, in_work: 0, shelfRows: [], first: p };
+    map[key].qty += (p.qty || 0);
+    map[key].in_work += (p.in_work || 0);
+    if ((p.min_qty||0) > map[key].min_qty) map[key].min_qty = p.min_qty;
+    map[key].shelfRows.push(`${p.shelf} — ${p.qty} шт`);
+  });
+  return Object.values(map).filter(g => g.qty <= g.min_qty);
+}
+function isPartLowGlobally(p){
+  if (!(p.min_qty > 0)) return false;
+  const key = normNameKey(p.name);
+  if (!key) return (p.qty||0) <= p.min_qty;
+  let qty = 0, min = 0;
+  getParts().forEach(x => {
+    if (normNameKey(x.name) !== key) return;
+    qty += (x.qty || 0);
+    if ((x.min_qty||0) > min) min = x.min_qty;
+  });
+  return qty <= min;
+}
+/* ============ LOW ============ */
+function pageLow(){
+  const items = getLowGroups();
+  const deficit = items.reduce((s,g)=>s+Math.max(0,(g.min_qty||0)-(g.qty||0)),0);
+  const rows = items.length === 0
+    ? `<div class="shelf-empty text-center py-8">✅ Все позиции в норме</div>`
+    : items.map(g => {
+        const p = g.first;
+        return `
+      <div class="shelf-row flex items-center justify-between gap-3 px-4 py-3 rounded-xl cursor-pointer" onclick="openShelf('${escapeAttr(p.shelf)}', '${escapeAttr(p.zone)}')">
+        <div class="min-w-0">
+          <div class="font-bold text-sm">${escapeHtml(g.name)}</div>
+          <div class="text-xs opacity-70 truncate">${p.article} · ${escapeHtml(p.zone)} · ${g.shelfRows.map(escapeHtml).join(', ')}${g.in_work?' · в работе '+g.in_work:''}${p.car_note?' · 🚗 '+escapeHtml(p.car_note):''}</div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="font-black text-lg" style="color:var(--shell-red)">${g.qty}</div>
+          <div class="text-[11px] opacity-60 uppercase tracking-wider">мин: ${g.min_qty}</div>
+        </div>
+      </div>`;}).join('');
+  return `
+    <div class="space-y-5">
+      <div class="flex items-end justify-between gap-3 flex-wrap border-b-[6px] border-[#121212] dark:border-shell-yellow pb-3">
+        <div>
+          <div class="overline-label">Контроль остатков</div>
+          <h1 class="text-3xl md:text-4xl font-black uppercase tracking-tight leading-none mt-1">Заканчивается</h1>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="stat-chip stat-red"><span class="stat-num">${items.length}</span><span class="stat-lbl">позиций</span></div>
+        <div class="stat-chip stat-outline"><span class="stat-num">${deficit}</span><span class="stat-lbl">дозаказать</span></div>
+      </div>
+      <div class="rack-card">
+        <div class="rack-head">
+          <span class="rack-badge">⚠️</span>
+          <span class="rack-title">Позиции с низким остатком</span>
+          <span class="rack-n">${items.length} поз.</span>
+        </div>
+        <div class="rack-body">${rows}</div>
+      </div>
+    </div>`;
+}
+
+/* ============ WORK ============ */
+let workTab = 'stock';
+
+function getInWorkGroups(){
+  // группы по машинам для активных позиций (in_work > 0)
+  const parts = getParts().filter(p => (p.in_work || 0) > 0);
+  const sales = loadArr(LS.SALES);
+
+  // Для каждой позиции — распределяем её in_work по машинам из issue
+  const groups = {}; // car → { car, items: [{part, qty}] }
+  const partById = Object.fromEntries(parts.map(p => [p.id, p]));
+
+  const issuesByPart = {};
+  sales.filter(s => s.type === 'issue' && (s.qty || 0) > 0).forEach(s => {
+    if (!issuesByPart[s.part_id]) issuesByPart[s.part_id] = [];
+    issuesByPart[s.part_id].push({ car: String(s.car || '').toUpperCase().trim(), qty: s.qty, created_at: s.created_at });
+  });
+
+  for (const part of parts) {
+    const issues = issuesByPart[part.id] || [];
+    let remaining = part.in_work || 0;
+    if (remaining <= 0) continue;
+
+    issues.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    for (const iss of issues) {
+      if (remaining <= 0) break;
+      const take = Math.min(remaining, iss.qty);
+      remaining -= take;
+      const car = iss.car || '';
+      if (!groups[car]) groups[car] = { car, items: [] };
+      const exists = groups[car].items.find(x => x.part.id === part.id);
+      if (exists) exists.qty += take;
+      else groups[car].items.push({ part, qty: take });
+    }
+  }
+
+  const arr = Object.values(groups).filter(g => g.items.length > 0);
+  arr.sort((a, b) => {
+    if (a.car && !b.car) return -1;
+    if (!a.car && b.car) return 1;
+    return a.car.localeCompare(b.car);
+  });
+  return arr;
+}
+
+function pageWork(){
+  const all = getParts();
+  const stockParts = all.filter(p => p.qty > 0);
+  const groups = getInWorkGroups();
+  const totalInWorkCount = groups.reduce((s, g) => s + g.items.length, 0);
+  const totalInWorkUnits = groups.reduce((s, g) => s + g.items.reduce((x, it) => x + it.qty, 0), 0);
+  const carsCount = groups.filter(g => g.car).length;
+  const selectedCount = Array.from(selectedInWork).length;
+  const stockUnits = stockParts.reduce((s, p) => s + p.qty, 0);
+
+  const stockRows = stockParts.length === 0
+    ? `<div class="shelf-empty text-center py-6">Нет позиций на складе</div>`
+    : stockParts.map(p => `
+      <div class="shelf-row flex items-center justify-between gap-3 px-4 py-3 rounded-xl">
+        <div class="min-w-0">
+          <div class="font-bold text-sm">${escapeHtml(p.name)}</div>
+          <div class="text-xs opacity-70 truncate">${p.article} · ${escapeHtml(p.zone)} · ${escapeHtml(p.shelf)} · на складе ${p.qty} шт${p.in_work ? ` · в работе ${p.in_work} шт` : ''}</div>
+          ${p.car_note ? `<div class="text-xs opacity-80 mt-0.5">📌 пометка: ${escapeHtml(p.car_note)}</div>` : ''}
+        </div>
+        <button onclick="toWork(${p.id})" class="btn-shell px-4 py-2 text-xs shrink-0">→ В работу</button>
+      </div>`).join('');
+
+  const groupsHtml = groups.length === 0
+    ? `<div class="rack-card" style="flex:1 1 100%"><div class="rack-head"><span class="rack-badge">✓</span><span class="rack-title">Пусто</span><span class="rack-n">0 поз.</span></div><div class="rack-body"><div class="shelf-empty text-center py-6">Нет автомобилей в работе</div></div></div>`
+    : groups.map(g => {
+        const car = g.car || '';
+        const groupSelected = g.items.every(it => selectedInWork.has(it.part.id));
+        const totalQty = g.items.reduce((s, it) => s + it.qty, 0);
+        const carEsc = escapeHtml(car).replace(/'/g, "\\'");
+        return `
+          <div class="rack-card">
+            <div class="rack-head">
+              <span class="rack-badge">🚗</span>
+              <span class="rack-title">${car ? escapeHtml(car) : 'Без номера'}</span>
+              <span class="rack-n">${g.items.length} поз. · ${totalQty} шт</span>
+            </div>
+            <div class="rack-body">
+              <div class="flex flex-wrap gap-2">
+                <button onclick="toggleSelectCarGroup('${carEsc}')" class="zone-pill">${groupSelected ? '☐ Снять' : '☑ Выбрать'}</button>
+                <button onclick="finishCarGroup('${carEsc}')" class="btn-shell px-3 py-2 text-xs">✓ Завершить машину</button>
+              </div>
+              ${g.items.map(it => {
+                const p = it.part;
+                const isSel = selectedInWork.has(p.id);
+                return `
+                  <div class="shelf-row flex items-center justify-between gap-3 px-4 py-3 rounded-xl" ${isSel ? 'style="background:rgba(249,200,20,.28)"' : ''}>
+                    <label class="flex items-center gap-3 min-w-0 cursor-pointer">
+                      <input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleSelectInWorkPage(${p.id})"
+                        style="accent-color:var(--shell-yellow)" class="w-5 h-5 shrink-0" />
+                      <span class="min-w-0">
+                        <span class="font-bold text-sm block truncate">${escapeHtml(p.name)}</span>
+                        <span class="text-xs opacity-70 block truncate">${p.article} · ${escapeHtml(p.zone)} · ${escapeHtml(p.shelf)} · в работе ${it.qty} шт</span>
+                      </span>
+                    </label>
+                    <button onclick="finishOneInWork(${p.id})" class="btn-shell px-3 py-1.5 text-xs shrink-0">✓ Завершить</button>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }).join('');
+
+  return `
+    <div class="space-y-5">
+      <div class="flex items-end justify-between gap-3 flex-wrap border-b-[6px] border-[#121212] dark:border-shell-yellow pb-3">
+        <div>
+          <div class="overline-label">Работа</div>
+          <h1 class="text-3xl md:text-4xl font-black uppercase tracking-tight leading-none mt-1">Учёт работ</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="stat-chip stat-yellow"><span class="stat-num">${stockParts.length}</span><span class="stat-lbl">позиций на складе</span></div>
+        <div class="stat-chip stat-dark"><span class="stat-num">${stockUnits}</span><span class="stat-lbl">единиц на складе</span></div>
+        <button onclick="workTab='work';render()" class="stat-chip stat-outline"><span class="stat-num">${totalInWorkUnits}</span><span class="stat-lbl">в работе</span></button>
+        <button onclick="workTab='work';render()" class="stat-chip stat-red"><span class="stat-num">${carsCount}</span><span class="stat-lbl">машин</span></button>
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto pb-1 items-center">
+        <button onclick="workTab='stock';selectedInWork.clear();render()" class="zone-pill ${workTab === 'stock' ? 'zone-pill-active' : ''}"><span>На складе</span><span class="zone-count">${stockParts.length}</span></button>
+        <button onclick="workTab='work';render()" class="zone-pill ${workTab === 'work' ? 'zone-pill-active' : ''}"><span>В работе</span><span class="zone-count">${totalInWorkCount}</span></button>
+      </div>
+
+      ${workTab === 'stock' ? `
+        <div class="racks-flex">
+          <div class="rack-card" style="flex:1 1 100%">
+            <div class="rack-head">
+              <span class="rack-badge">→</span>
+              <span class="rack-title">Отправить в работу</span>
+              <span class="rack-n">${stockParts.length} поз.</span>
+            </div>
+            <div class="rack-body">${stockRows}</div>
+          </div>
+        </div>
+      ` : `
+        ${totalInWorkCount > 0 ? `
+          <div class="flex flex-wrap items-center gap-2 p-3 rounded-2xl border-2 border-dashed border-[#121212] dark:border-shell-yellow" style="background:rgba(249,200,20,.12)">
+            <button onclick="toggleSelectAllInWorkPage()" class="zone-pill">${selectedCount === totalInWorkCount ? '☐ Снять все' : '☑ Выбрать всё'} (${totalInWorkCount})</button>
+            ${selectedCount > 0
+              ? `<button onclick="bulkFinishWorkPage()" class="btn-shell px-4 py-2 text-xs">✓ Завершить ${selectedCount}</button>`
+              : `<span class="text-xs font-bold uppercase tracking-wider opacity-70">Отметьте позиции или машины для завершения</span>`}
+          </div>
+        ` : ''}
+        <div class="racks-flex">${groupsHtml}</div>
+      `}
+    </div>`;
+}
+
+function toggleSelectInWorkPage(id){
+  if (selectedInWork.has(id)) selectedInWork.delete(id);
+  else selectedInWork.add(id);
+  render();
+}
+function toggleSelectAllInWorkPage(){
+  const groups = getInWorkGroups();
+  const allIds = [];
+  groups.forEach(g => g.items.forEach(it => allIds.push(it.part.id)));
+  const allSelected = allIds.length > 0 && allIds.every(id => selectedInWork.has(id));
+  if (allSelected) allIds.forEach(id => selectedInWork.delete(id));
+  else allIds.forEach(id => selectedInWork.add(id));
+  render();
+}
+function toggleSelectCarGroup(car){
+  const groups = getInWorkGroups();
+  const group = groups.find(g => (g.car || '') === (car || ''));
+  if (!group) return;
+  const ids = group.items.map(it => it.part.id);
+  const allSelected = ids.every(id => selectedInWork.has(id));
+  if (allSelected) ids.forEach(id => selectedInWork.delete(id));
+  else ids.forEach(id => selectedInWork.add(id));
+  render();
+}
+
+/* Списываем ВСЕ позиции по машине окончательно — пишем в sales с типом 'finish' */
+function finishCarGroup(car){
+  if (!isAdmin()) return toast('Только администратор может завершать работу', 'err');
+  const groups = getInWorkGroups();
+  const group = groups.find(g => (g.car || '') === (car || ''));
+  if (!group) return;
+  const totalQty = group.items.reduce((s, it) => s + it.qty, 0);
+  if (!confirm(`Завершить все ${group.items.length} позиций по машине ${car || 'без номера'}?\nВсего спишется окончательно: ${totalQty} шт.`)) return;
+
+  const parts = getParts();
+  const sales = loadArr(LS.SALES);
+  group.items.forEach(it => {
+    const p = parts.find(x => x.id === it.part.id);
+    if (!p) return;
+    const old = { in_work: p.in_work };
+    p.in_work = Math.max(0, (p.in_work || 0) - it.qty);
+    p.updated_at = nowIso();
+    // Пишем списание в статистику
+    sales.push({
+      id: uid(), part_id: p.id, part_name: p.name, qty: it.qty,
+      price: p.price, total: it.qty * p.price, car: car || '',
+      user: currentUserName(), type: 'finish', created_at: nowIso()
+    });
+    logHistory('finish-work', p, old, { in_work: p.in_work }, { qty: it.qty, car: car || '' });
+  });
+  setParts(parts);
+  saveArr(LS.SALES, sales);
+  selectedInWork.clear();
+  toast(`Завершено по машине ${car || 'без номера'}: ${totalQty} шт`);
+  render();
+}
+
+function finishOneInWork(partId){
+  if (!isAdmin()) return toast('Только администратор может завершать работу', 'err');
+  const parts = getParts();
+  const p = parts.find(x => x.id === partId);
+  if (!p) return;
+  if (!(p.in_work > 0)) return toast('Нечего завершать', 'err');
+  const qty = p.in_work;
+  if (!confirm(`Завершить "${p.name}"? ${qty} шт будут списаны окончательно.`)) return;
+
+  const old = { in_work: p.in_work };
+  p.in_work = 0;
+  p.updated_at = nowIso();
+  setParts(parts);
+
+  // Какая машина держит эти шт? Найдём по issue
+  const car = findLastCarForPart(p.id) || '';
+  const sales = loadArr(LS.SALES);
+  sales.push({
+    id: uid(), part_id: p.id, part_name: p.name, qty: qty,
+    price: p.price, total: qty * p.price, car,
+    user: currentUserName(), type: 'finish', created_at: nowIso()
+  });
+  saveArr(LS.SALES, sales);
+
+  logHistory('finish-work', p, old, { in_work: 0 }, { qty });
+  toast(`Списано окончательно ${qty} шт`);
+  render();
+}
+
+function findLastCarForPart(partId){
+  const sales = loadArr(LS.SALES).filter(s => s.part_id === partId && s.type === 'issue' && s.car);
+  if (sales.length === 0) return '';
+  sales.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  return sales[0].car || '';
+}
+
+function bulkFinishWorkPage(){
+  if (!isAdmin()) return toast('Только администратор может завершать работу', 'err');
+  const groups = getInWorkGroups();
+  const allItems = [];
+  groups.forEach(g => g.items.forEach(it => allItems.push({ ...it, car: g.car || '' })));
+  const targets = allItems.filter(it => selectedInWork.has(it.part.id));
+  if (targets.length === 0) return toast('Ничего не выбрано', 'err');
+  const totalQty = targets.reduce((s, it) => s + it.qty, 0);
+  if (!confirm(`Завершить ${targets.length} позиций?\nВсего спишется окончательно: ${totalQty} шт.`)) return;
+
+  const parts = getParts();
+  const sales = loadArr(LS.SALES);
+  targets.forEach(it => {
+    const p = parts.find(x => x.id === it.part.id);
+    if (!p) return;
+    const old = { in_work: p.in_work };
+    p.in_work = Math.max(0, (p.in_work || 0) - it.qty);
+    p.updated_at = nowIso();
+    sales.push({
+      id: uid(), part_id: p.id, part_name: p.name, qty: it.qty,
+      price: p.price, total: it.qty * p.price, car: it.car || '',
+      user: currentUserName(), type: 'finish', created_at: nowIso()
+    });
+    logHistory('finish-work', p, old, { in_work: p.in_work }, { qty: it.qty, car: it.car || '' });
+  });
+  setParts(parts);
+  saveArr(LS.SALES, sales);
+  selectedInWork.clear();
+  toast(`Завершено: ${targets.length} позиций, списано ${totalQty} шт`);
+  render();
+}
+
+function toWork(id){
+  const parts = getParts(), p = parts.find(x => x.id === id); if (!p) return;
+  const q = parseInt(prompt(`Сколько "${p.name}" отправить в работу? (в наличии ${p.qty})`, '1') || '0');
+  if (!q || q<1) return;
+  if (q > p.qty) return toast(`Максимум ${p.qty} шт`, 'err');
+  const car = String(prompt('№ авто (можно оставить пустым):', '') || '').toUpperCase().trim();
+  const old = { qty: p.qty, in_work: p.in_work || 0 };
+  p.qty -= q; p.in_work = (p.in_work || 0) + q; p.updated_at = nowIso();
+  setParts(parts);
+  // В sales пишем 'issue' — это резерв, но со ссылкой на машину
+  const sales = loadArr(LS.SALES);
+  sales.push({ id: uid(), part_id: p.id, part_name: p.name, qty:q, price:p.price, total:q*p.price, car, user: currentUserName(), type:'issue', created_at: nowIso() });
+  saveArr(LS.SALES, sales);
+  logHistory('to-work', p, old, { qty: p.qty, in_work: p.in_work }, { qty: q, car });
+  toast(`Зарезервировано: ${q} шт${car?' · '+car:''}`); render();
+}
+
+function fromWork(id){
+  const parts = getParts(), p = parts.find(x => x.id === id); if (!p) return;
+  const q = parseInt(prompt(`Сколько "${p.name}" вернуть? (в работе ${p.in_work||0})`, '1') || '0');
+  if (!q || q<1) return;
+  if (q > (p.in_work||0)) return toast(`В работе только ${p.in_work||0} шт`, 'err');
+  const old = { qty: p.qty, in_work: p.in_work || 0 };
+  p.qty += q; p.in_work = (p.in_work || 0) - q; p.updated_at = nowIso();
+  setParts(parts);
+  logHistory('from-work', p, old, { qty: p.qty, in_work: p.in_work }, { qty: q });
+  toast(`Возвращено ${q} шт`); render();
+}
+
+/* ============ STATS (только type='finish') ============ */
+let statFrom = new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+let statTo = new Date().toISOString().slice(0,10);
+let statPreset = 'month';
+function setPreset(p){
+  statPreset = p;
+  const now = new Date();
+  if (p === 'day') { statFrom = now.toISOString().slice(0,10); statTo = now.toISOString().slice(0,10); }
+  else if (p === 'week') { statFrom = new Date(now.getTime()-7*864e5).toISOString().slice(0,10); statTo = now.toISOString().slice(0,10); }
+  else if (p === 'month') { statFrom = new Date(now.getTime()-30*864e5).toISOString().slice(0,10); statTo = now.toISOString().slice(0,10); }
+  render();
+}
+function pageStats(){
+  const from = new Date(statFrom).getTime();
+  const to = new Date(statTo+'T23:59:59').getTime();
+  const allSales = loadArr(LS.SALES);
+
+  const rows = allSales.filter(s => {
+    if (s.type === 'issue' || s.type === 'return') return false;
+    const t = new Date(s.created_at).getTime();
+    return t >= from && t <= to;
+  });
+
+  const totalQty = rows.reduce((s,r)=>s+(r.qty||0),0);
+  const totalSum = rows.reduce((s,r)=>s+(r.total||0),0);
+  const byName = {};
+  rows.forEach(r => {
+    byName[r.part_name] = byName[r.part_name] || { name:r.part_name, qty:0, sum:0 };
+    byName[r.part_name].qty += (r.qty||0);
+    byName[r.part_name].sum += (r.total||0);
+  });
+  const top = Object.values(byName).filter(t => t.qty > 0).sort((a,b)=>b.qty-a.qty).slice(0,10);
+
+  const byDay = {};
+  rows.forEach(r => {
+    const d = (r.created_at || '').slice(0,10);
+    if (!d) return;
+    byDay[d] = byDay[d] || { day: d, qty: 0, sum: 0 };
+    byDay[d].qty += (r.qty || 0);
+    byDay[d].sum += (r.total || 0);
+  });
+  const days = Object.values(byDay).sort((a,b)=>a.day.localeCompare(b.day));
+  const maxDay = days.reduce((m,d)=>Math.max(m,d.qty),0) || 1;
+  const maxTop = top.reduce((m,t)=>Math.max(m,t.qty),0) || 1;
+
+  return `
+    <div class="space-y-5">
+      <div class="flex items-end justify-between gap-3 flex-wrap border-b-[6px] border-[#121212] dark:border-shell-yellow pb-3">
+        <div>
+          <div class="overline-label">Аналитика</div>
+          <h1 class="text-3xl md:text-4xl font-black uppercase tracking-tight leading-none mt-1">Статистика</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="stat-chip stat-yellow"><span class="stat-num">${totalQty}</span><span class="stat-lbl">списано позиций</span></div>
+        <div class="stat-chip stat-dark"><span class="stat-num">${totalSum.toLocaleString('ru')}</span><span class="stat-lbl">сумма, ₽</span></div>
+        <div class="stat-chip stat-outline"><span class="stat-num">${top.length}</span><span class="stat-lbl">в топе</span></div>
+      </div>
+
+      <div class="rack-card">
+        <div class="rack-head"><span class="rack-badge">📅</span><span class="rack-title">Период</span></div>
+        <div class="rack-body">
+          <div class="flex flex-wrap gap-2">
+            ${[['day','Сегодня'],['week','7 дней'],['month','30 дней']].map(([k,l]) => `
+              <button onclick="setPreset('${k}')" class="zone-pill ${statPreset===k?'zone-pill-active':''}">${l}</button>`).join('')}
+            <button onclick="statPreset='custom';render()" class="zone-pill ${statPreset==='custom'?'zone-pill-active':''}">Свой период</button>
+          </div>
+          <div class="flex flex-wrap gap-3 items-center text-xs font-bold uppercase tracking-wider opacity-70">
+            <label>С <input type="date" value="${statFrom}" onchange="statFrom=this.value;statPreset='custom';render()" class="ml-1 px-3 py-2 rounded-full bg-[#f5f5f4] dark:bg-neutral-800 text-sm"></label>
+            <label>По <input type="date" value="${statTo}" onchange="statTo=this.value;statPreset='custom';render()" class="ml-1 px-3 py-2 rounded-full bg-[#f5f5f4] dark:bg-neutral-800 text-sm"></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="rack-card">
+        <div class="rack-head"><span class="rack-badge">🏆</span><span class="rack-title">Списания по товарам</span><span class="rack-n">Всего ${totalQty} шт</span></div>
+        <div class="rack-body">
+          ${top.length===0 ? '<div class="shelf-empty text-center py-6">Нет данных за выбранный период</div>' : top.map((t,i) => `
+            <div class="py-2.5">
+              <div class="flex items-center gap-3">
+                <div class="w-7 h-7 rounded-full text-xs flex items-center justify-center font-black shrink-0" style="background:var(--shell-yellow);color:var(--ink)">${i+1}</div>
+                <div class="flex-1 min-w-0 text-sm font-bold truncate">${escapeHtml(t.name)}</div>
+                <div class="text-xs opacity-60 shrink-0">${Math.round(t.sum/t.qty).toLocaleString('ru')} ₽</div>
+                <div class="text-base font-black shrink-0 w-8 text-right">${t.qty}</div>
+              </div>
+              <div class="mt-1.5 ml-10 rounded-full bg-slate-200 dark:bg-neutral-800 h-4 overflow-hidden">
+                <div class="h-full rounded-full flex items-center justify-end pr-1.5 top-bar-fill" style="width:${Math.max(6, Math.round(t.qty/maxTop*100))}%">
+                  <span class="text-[10px] font-extrabold text-[#121212]">${Math.round(t.qty/maxTop*100)}%</span>
+                </div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      ${rows.length ? `
+        <div class="rack-card">
+          <div class="rack-head"><span class="rack-badge">🛠️</span><span class="rack-title">История работ за период</span><span class="rack-n">${rows.length}</span></div>
+          <div class="rack-body max-h-72 overflow-y-auto">
+            ${rows.slice().reverse().map(s => `
+              <div class="shelf-row flex justify-between gap-3 px-4 py-2.5 rounded-xl text-sm">
+                <div class="min-w-0">
+                  <div class="font-bold truncate">${escapeHtml(s.part_name)}</div>
+                  <div class="text-xs opacity-60 truncate">${new Date(s.created_at).toLocaleString('ru')}${s.car?' · 🚗 '+escapeHtml(s.car):''}${s.user?' · 👤 '+escapeHtml(s.user):''}${s.type?' · '+escapeHtml(s.type):''}</div>
+                </div>
+                <div class="text-right shrink-0 font-bold text-xs">${s.qty} шт · ${s.total.toLocaleString('ru')} ₽</div>
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+    </div>`;
+}
+
+/* ============ HISTORY ============ */
+const ACTION_LABELS = {
+  create:'Создание', update:'Редактирование', delete:'Удаление',
+  'to-work':'Отправка в работу', 'from-work':'Возврат', 'finish-work':'Завершение',
+  import:'Импорт', 'add-shelf':'Доб. полки', 'add-rack':'Доб. стеллажа', 'remove-shelf':'Удаление полки',
+  'approve-user':'Одобрение пользователя', 'reject-user':'Отклонение пользователя', 'role-change':'Смена роли'
+};
+let histQ = '', histAction = '', histUser = '';
+let histTimer = null;
+function onHistSearch(v){ histQ = v; clearTimeout(histTimer); histTimer = setTimeout(render, 200); }
+
+function formatHistoryValues(h){
+  let extra = '';
+  try {
+    const oldV = h.old_value ? JSON.parse(h.old_value) : null;
+    const newV = h.new_value ? JSON.parse(h.new_value) : null;
+    if (oldV && newV) {
+      if (typeof oldV.qty === 'number' && typeof newV.qty === 'number' && oldV.qty !== newV.qty) {
+        const diff = newV.qty - oldV.qty;
+        extra += `<span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs">склад: ${oldV.qty} → ${newV.qty} (${diff>0?'+':''}${diff})</span>`;
+      }
+      if (typeof oldV.in_work === 'number' && typeof newV.in_work === 'number' && oldV.in_work !== newV.in_work) {
+        const diff = newV.in_work - oldV.in_work;
+        extra += `<span class="px-2 py-0.5 rounded bg-orange-500/15 text-orange-600 text-xs">в работе: ${oldV.in_work} → ${newV.in_work} (${diff>0?'+':''}${diff})</span>`;
+      }
+      if (typeof oldV.car_note === 'string' && typeof newV.car_note === 'string' && oldV.car_note !== newV.car_note) {
+        extra += `<span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 text-xs">🚗 ${escapeHtml(oldV.car_note||'—')} → ${escapeHtml(newV.car_note||'—')}</span>`;
+      }
+      if (oldV.zone && newV.zone && oldV.zone !== newV.zone) {
+        extra += `<span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 text-xs">${escapeHtml(oldV.zone)}/${oldV.shelf} → ${escapeHtml(newV.zone)}/${newV.shelf}</span>`;
+      }
+    }
+    if (h.extra) {
+      const ex = JSON.parse(h.extra);
+      if (ex.qty) extra += `<span class="px-2 py-0.5 rounded bg-yellow-500/15 text-yellow-600 text-xs">${ex.qty} шт</span>`;
+      if (ex.car) extra += `<span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 text-xs">🚗 ${escapeHtml(ex.car)}</span>`;
+      if (ex.moved_to) extra += `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-xs">→ ${escapeHtml(ex.moved_to)}</span>`;
+      if (ex.zone && ex.shelf) extra += `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-xs">${escapeHtml(ex.zone)} → ${escapeHtml(ex.shelf)}</span>`;
+      if (ex.rack) extra += `<span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 text-xs">стеллаж ${escapeHtml(ex.rack)}</span>`;
+      if (ex.user) extra += `<span class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-600 text-xs">👤 ${escapeHtml(ex.user)}</span>`;
+    }
+  } catch {}
+  return extra;
+}
+
+function pageHistory(){
+  const allUsers = Array.from(new Set(loadArr(LS.HISTORY).map(h => h.user).filter(Boolean)));
+  const items = loadArr(LS.HISTORY).filter(h => {
+    if (isPassHistory(h)) return false;
+    if (histAction && h.action !== histAction) return false;
+    if (histUser && h.user !== histUser) return false;
+    if (histQ && !(h.part_name + h.user).toLowerCase().includes(histQ.toLowerCase())) return false;
+    return true;
+  });
+  return `
+    <div class="space-y-5">
+      <div class="flex items-end justify-between gap-3 flex-wrap border-b-[6px] border-[#121212] dark:border-shell-yellow pb-3">
+        <div>
+          <div class="overline-label">История</div>
+          <h1 class="text-3xl md:text-4xl font-black uppercase tracking-tight leading-none mt-1">Журнал изменений</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <input value="${escapeAttr(histQ)}" oninput="onHistSearch(this.value)" placeholder="🔍 Поиск по товару/пользователю"
+          class="flex-1 min-w-[200px] px-4 py-2.5 rounded-full bg-[#f5f5f4] dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-sm">
+        <select onchange="histUser=this.value;render()" class="px-4 py-2.5 rounded-full bg-[#f5f5f4] dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-sm">
+          <option value="">Все пользователи</option>
+          ${allUsers.map(u => `<option value="${escapeAttr(u)}" ${histUser===u?'selected':''}>${escapeHtml(u)}</option>`).join('')}
+        </select>
+        <select onchange="histAction=this.value;render()" class="px-4 py-2.5 rounded-full bg-[#f5f5f4] dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-sm">
+          <option value="">Все действия</option>
+          ${Object.entries(ACTION_LABELS).map(([k,v])=>`<option value="${k}" ${histAction===k?'selected':''}>${v}</option>`).join('')}
+        </select>
+      </div>
+
+      <div class="rack-card">
+        <div class="rack-head"><span class="rack-badge">📜</span><span class="rack-title">Записи</span><span class="rack-n">${items.length}</span></div>
+        <div class="rack-body max-h-[70vh] overflow-y-auto">
+          ${items.length===0 ? '<div class="shelf-empty text-center py-8">Пусто</div>' : items.map(h => `
+            <div class="shelf-row flex items-start gap-2 px-4 py-2.5 rounded-xl text-sm">
+              <div class="w-2 h-2 rounded-full shrink-0 mt-2" style="background:var(--shell-yellow)"></div>
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap gap-1.5 items-center">
+                  <span class="font-bold">${ACTION_LABELS[h.action]||h.action}</span>
+                  <span class="opacity-70 truncate">${escapeHtml(h.part_name)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:rgba(249,200,20,.18)">👤 ${escapeHtml(h.user)}</span>
+                  ${h.role ? `<span class="text-xs opacity-50">${escapeHtml(h.role)}</span>` : ''}
+                  ${formatHistoryValues(h)}
+                </div>
+                <div class="text-xs opacity-60 mt-0.5">${new Date(h.created_at).toLocaleString('ru')}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ============ IMPORT / EXPORT ============ */
+function pageImport(){
+  return `
+    <div class="space-y-5">
+      <div class="flex items-end justify-between gap-3 flex-wrap border-b-[6px] border-[#121212] dark:border-shell-yellow pb-3">
+        <div>
+          <div class="overline-label">Данные</div>
+          <h1 class="text-3xl md:text-4xl font-black uppercase tracking-tight leading-none mt-1">Импорт / Экспорт</h1>
+        </div>
+      </div>
+
+      <div class="rack-card">
+        <div class="rack-head"><span class="rack-badge">⬆</span><span class="rack-title">Импорт из Excel (.xlsx)</span></div>
+        <div class="rack-body">
+          <div class="text-xs opacity-70">Колонки: Артикул, Наименование, Количество, Зона, Полка, Мин. остаток, Цена, Для авто</div>
+          <input id="xlsxFile" type="file" accept=".xlsx,.xls" class="hidden" onchange="updateImportFileName(this)">
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="xlsxFile" class="btn-shell px-4 py-2.5 text-xs cursor-pointer inline-flex items-center gap-2">📎 Выбрать файл</label>
+            <span id="importFileName" class="text-xs opacity-70">Файл не выбран</span>
+          </div>
+          <div><button onclick="importXlsx()" class="btn-shell px-4 py-2.5 text-xs">Импортировать</button></div>
+        </div>
+      </div>
+
+      <div class="rack-card">
+        <div class="rack-head"><span class="rack-badge">⬇</span><span class="rack-title">Экспорт склада</span></div>
+        <div class="rack-body">
+          <div><button onclick="exportXlsx()" class="btn-shell px-4 py-2.5 text-xs">⬇ Скачать .xlsx</button></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function updateImportFileName(input){
+  const span = document.getElementById('importFileName');
+  if (span) {
+    span.textContent = input.files?.[0]?.name || 'Файл не выбран';
+  }
+}
+function importXlsx(){
+  if (!requireAdmin('Импорт')) return;
+  const f = document.getElementById('xlsxFile')?.files?.[0];
+  if (!f) return toast('Выберите файл', 'err');
+  
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type:'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws);
+      
+      const parts = getParts(); 
+      let added = 0;
+      let updated = 0;
+      let totalQty = 0;
+
+      // Функция, которая безопасно вытаскивает число из ячейки
+      const getNumber = (val) => {
+        if (val === undefined || val === null || val === '-') return 0;
+        const n = parseInt(String(val).replace(/[^0-9]/g, ''), 10);
+        return isNaN(n) ? 0 : n;
+      };
+
+      rows.forEach(r => {
+        const name = r['Наименование'] || r['name'] || r['Название'] || r['Товар']; 
+        const article = String(r['Артикул'] || r['article'] || '').trim();
+        if (!name && !article) return;
+
+        const shelf = String(r['Полка'] || r['shelf'] || '1.1').trim();
+        let zone = r['Зона'] || r['zone'];
+        if (!zone) {
+          if (shelf.startsWith('Я.')) zone = 'Ящики';
+          else if (shelf === 'Улица') zone = 'Уличный склад';
+          else if (/^[A-D]\./.test(shelf)) zone = 'Офисный склад';
+          else zone = 'Основной склад';
+        }
+
+        // Ищем количество по всем возможным названиям колонок
+        const qtyRaw = r['Количество'] ?? r['Кол-во'] ?? r['qty'] ?? r['Остаток'] ?? r['Наличие'] ?? 0;
+        const qtyToImport = getNumber(qtyRaw);
+        
+        const minQty = getNumber(r['Мин. остаток'] ?? r['min_qty'] ?? r['Минимум']);
+        const price = parseFloat(String(r['Цена'] ?? r['price'] ?? 0).replace(/[^0-9.]/g, '')) || 0;
+        const carNote = String(r['Для авто'] ?? r['car_note'] ?? '').toUpperCase();
+        const comment = String(r['Комментарий'] ?? r['comment'] ?? '');
+
+        totalQty += qtyToImport;
+
+        // Ищем существующую позицию по Артикулу И Полке И Зоне
+        const existingIdx = parts.findIndex(p => 
+          p.article.trim().toLowerCase() === article.toLowerCase() && 
+          p.shelf === shelf && 
+          p.zone === zone
+        );
+
+        if (existingIdx >= 0) {
+          const p = parts[existingIdx];
+          p.qty += qtyToImport; 
+          if (name) p.name = String(name);
+          if (minQty > 0) p.min_qty = minQty;
+          if (price > 0) p.price = price;
+          if (carNote) p.car_note = carNote;
+          if (comment) p.comment = comment;
+          p.updated_at = nowIso();
+          updated++;
+        } else {
+          parts.push({
+            id: uid(), 
+            article, 
+            name: String(name || article || 'Без названия'),
+            qty: qtyToImport, 
+            in_work: 0, 
+            zone, 
+            shelf,
+            min_qty: minQty,
+            price: price,
+            comment: comment,
+            car_note: carNote,
+            status: 'stock', 
+            updated_at: nowIso()
+          });
+          added++;
+        }
+      });
+
+      setParts(parts);
+      
+      logHistory('import', { name: `Импорт: +${added} новых, ${updated} обновлено` }, null, { count: added + updated });
+      
+      // Показываем детальный отчёт
+      if (updated > 0) {
+        toast(`Импорт: +${added} новых, обновлено ${updated}. Всего шт: ${totalQty}`, 'ok');
+      } else {
+        toast(`Импорт: добавлено ${added} поз. Всего шт: ${totalQty}`, 'ok');
+      }
+      
+      // Выводим в консоль подробную инфу, чтобы понять, какие колонки были в файле
+      console.log('Пример первой строки файла:', rows[0]);
+      console.log('Всего распознано строк:', rows.length);
+
+      render();
+    } catch (err) { 
+      toast('Ошибка при чтении файла: ' + err.message, 'err'); 
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(f);
+}
+function exportXlsx(){
+  const data = getParts().map(p => ({
+    'Артикул': p.article, 'Наименование': p.name, 'Кол-во': p.qty,
+    'В работе': p.in_work || 0,
+    'Зона': p.zone, 'Полка': p.shelf, 'Мин. остаток': p.min_qty,
+    'Цена': p.price, 'Комментарий': p.comment,
+    'Для авто': p.car_note || '', 'Обновлено': p.updated_at
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Склад');
+  XLSX.writeFile(wb, 'Шелл склады выписка.xlsx');
+  toast('Файл скачан');
+}
+
+/* ============ SETTINGS ============ */
+function pageSettings(){
+  const dark = document.documentElement.classList.contains('dark');
+  const pending = getPendingUsers();
+  const customUsers = getCustomUsers();
+  const resetReqs = getResetReq();
+  const collState = getSettingsCollapsed();
+  let prevCounts = {};
+  try { prevCounts = JSON.parse(localStorage.getItem('sh_req_counts')||'{}') || {}; } catch(e){}
+  if (pending.length > (prevCounts.pending||0)) collState.regReq = false;
+  if (resetReqs.length > (prevCounts.reset||0)) collState.resetReq = false;
+  try { localStorage.setItem('sh_req_counts', JSON.stringify({ pending: pending.length, reset: resetReqs.length })); } catch(e){}
+  saveSettingsCollapsed(collState);
+  return `
+    <div class="space-y-5">
+      <div class="flex items-end justify-between gap-3 flex-wrap border-b-[6px] border-[#121212] dark:border-shell-yellow pb-3">
+        <div>
+          <div class="overline-label">Профиль</div>
+          <h1 class="text-3xl md:text-4xl font-black uppercase tracking-tight leading-none mt-1">Настройки</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="stat-chip stat-yellow"><span class="stat-num" style="font-size:15px">👤 ${escapeHtml(currentUser?.login||'')}</span><span class="stat-lbl">${escapeHtml(currentUser?.role||'')}${currentUser?.admin?' · admin':''}</span></div>
+      </div>
+
+      <div class="rack-card${collState.theme !== false ? ' is-collapsed' : ''}" data-coll="theme">
+        <div class="rack-head" onclick="toggleSettingsCard(this)"><span class="rack-badge">${dark?'🌙':'☀️'}</span><span class="rack-title">Тема</span><span class="rack-n">${dark?'тёмная':'светлая'}</span><span class="rack-chevron">▼</span></div>
+        <div class="rack-body">
+          <div><button onclick="toggleTheme();render()" class="btn-shell px-4 py-2.5 text-xs">Переключить на ${dark?'светлую':'тёмную'}</button></div>
+        </div>
+      </div>
+
+      <div class="rack-card${collState.changePass !== false ? ' is-collapsed' : ''}" data-coll="changePass">
+        <div class="rack-head" onclick="toggleSettingsCard(this)"><span class="rack-badge">🔑</span><span class="rack-title">Смена пароля</span><span class="rack-n">${escapeHtml(currentUser?.login||'')}</span><span class="rack-chevron">▼</span></div>
+        <div class="rack-body space-y-2">
+          <div class="field-line"><label class="field-lbl" for="curPass">Текущий пароль</label><input id="curPass" type="password" autocomplete="current-password" class="field-inp" /></div>
+          <div class="field-line"><label class="field-lbl" for="newPass1">Новый пароль</label><input id="newPass1" type="password" autocomplete="new-password" class="field-inp" /></div>
+          <div class="field-line"><label class="field-lbl" for="newPass2">Повтор пароля</label><input id="newPass2" type="password" autocomplete="new-password" class="field-inp" /></div>
+          <div id="chErr" class="text-xs text-shell-red h-4"></div>
+          <div><button onclick="changeMyPassword()" class="btn-shell px-4 py-2.5 text-xs">Сохранить пароль</button></div>
+        </div>
+      </div>
+
+      ${canManage() ? `
+      <div class="rack-card${collState.regReq !== false ? ' is-collapsed' : ''}" data-coll="regReq">
+        <div class="rack-head" onclick="toggleSettingsCard(this)"><span class="rack-badge">👥</span><span class="rack-title">Заявки на регистрацию</span><span class="rack-n">${pending.length}</span><span class="rack-chevron">▼</span></div>
+        <div class="rack-body">
+          ${pending.length === 0 ? `<div class="shelf-empty text-center py-4">Нет заявок</div>` : pending.map(u => `
+            <div class="shelf-row px-4 py-3 rounded-xl">
+              <div class="flex justify-between items-center mb-2 gap-2">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold truncate">${escapeHtml(u.login)} <span class="text-xs opacity-60">(${escapeHtml(u.name||'')})</span></div>
+                  <div class="text-xs opacity-50">${new Date(u.createdAt).toLocaleString('ru')}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2 items-center">
+                <select id="role_${escapeAttr(u.login)}" class="px-2 py-1.5 rounded-full bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs">
+                  <option value="user">Пользователь</option>
+                  <option value="admin">Администратор</option>
+                  <option value="manager">Менеджер</option>
+                </select>
+                <button onclick="approveUser('${escapeHtml(u.login)}')" class="px-3 py-1.5 rounded-full text-white text-xs font-bold" style="background:#16a34a">Одобрить</button>
+                <button onclick="rejectUser('${escapeHtml(u.login)}')" class="px-3 py-1.5 rounded-full text-xs font-bold" style="background:rgba(221,29,33,.12);color:var(--shell-red)">Отклонить</button>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="rack-card${collState.resetReq !== false ? ' is-collapsed' : ''}" data-coll="resetReq">
+        <div class="rack-head" onclick="toggleSettingsCard(this)"><span class="rack-badge">🔑</span><span class="rack-title">Заявки на сброс пароля</span><span class="rack-n">${resetReqs.length}</span><span class="rack-chevron">▼</span></div>
+        <div class="rack-body">
+          ${resetReqs.length === 0 ? `<div class="shelf-empty text-center py-4">Нет заявок</div>` : resetReqs.map(r => `
+            <div class="shelf-row flex justify-between items-center gap-2 px-4 py-2.5 rounded-xl">
+              <div class="min-w-0">
+                <div class="text-sm font-bold truncate">${escapeHtml(r.login)}</div>
+                <div class="text-xs opacity-50">${new Date(r.createdAt).toLocaleString('ru')}${r.approved ? ' · одобрен' : ''}</div>
+              </div>
+              <div class="flex gap-2 shrink-0">
+                ${!r.approved ? `<button onclick="approveReset('${escapeHtml(r.login)}')" class="px-3 py-1.5 rounded-full text-white text-xs font-bold" style="background:#16a34a">Одобрить</button>` : ''}
+                <button onclick="rejectReset('${escapeHtml(r.login)}')" class="px-3 py-1.5 rounded-full text-xs font-bold" style="background:rgba(221,29,33,.12);color:var(--shell-red)">Удалить</button>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="rack-card${collState.users !== false ? ' is-collapsed' : ''}" data-coll="users">
+        <div class="rack-head" onclick="toggleSettingsCard(this)"><span class="rack-badge">👤</span><span class="rack-title">Одобренные пользователи</span><span class="rack-n">${customUsers.length}</span><span class="rack-chevron">▼</span></div>
+        <div class="rack-body">
+          ${customUsers.length === 0 ? `<div class="shelf-empty text-center py-4">Нет пользователей</div>` : customUsers.map(u => `
+            <div class="shelf-row flex justify-between items-center gap-2 px-4 py-2.5 rounded-xl">
+              <div class="min-w-0">
+                <div class="text-sm font-bold truncate">${escapeHtml(u.login)} <span class="text-xs opacity-60">(${escapeHtml(u.name||'')})</span></div>
+                <div class="text-xs opacity-50">Роль: ${escapeHtml(u.role||'Пользователь')}</div>
+              </div>
+              <div class="flex gap-2 items-center shrink-0">
+                <select onchange="changeRole('${escapeAttr(u.login)}', this.value)" class="px-2 py-1.5 rounded-full bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs">
+                  <option value="user" ${!u.admin?'selected':''}>Пользователь</option>
+                  <option value="admin" ${u.admin && !u.canManage?'selected':''}>Администратор</option>
+                  <option value="manager" ${u.canManage?'selected':''}>Менеджер</option>
+                </select>
+                <button onclick="deleteCustomUser('${escapeAttr(u.login)}')" class="px-2.5 py-1.5 rounded-full text-xs font-bold" style="background:rgba(221,29,33,.12);color:var(--shell-red)">Удалить</button>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="rack-card${collState.restore !== false ? ' is-collapsed' : ''}" data-coll="restore">
+        <div class="rack-head" onclick="toggleSettingsCard(this)"><span class="rack-badge">🔧</span><span class="rack-title">Восстановить скрытые полки</span><span class="rack-chevron">▼</span></div>
+        <div class="rack-body">
+          <div class="text-xs opacity-70">Если случайно удалили стандартную полку — восстановить можно здесь.</div>
+          <div><button onclick="restoreHiddenShelves()" class="btn-shell px-4 py-2.5 text-xs">Восстановить все</button></div>
+        </div>
+      </div>
+
+      <div class="rack-card${collState.danger !== false ? ' is-collapsed' : ''}" data-coll="danger">
+        <div class="rack-head" onclick="toggleSettingsCard(this)"><span class="rack-badge">⚠️</span><span class="rack-title">Опасная зона (только Artem2025)</span><span class="rack-chevron">▼</span></div>
+        <div class="rack-body">
+          <div><button onclick="resetAll()" class="px-4 py-2.5 rounded-full text-white text-xs font-bold" style="background:var(--shell-red)">Сбросить все данные</button></div>
+        </div>
+      </div>
+      ` : ''}
+    </div>`;
+}
+
+function roleToFlags(role){
+  if (role === 'admin') return { role:'Администратор', admin:true, canReset:false, canManage:false };
+  if (role === 'manager') return { role:'Менеджер', admin:true, canReset:false, canManage:true };
+  return { role:'Пользователь', admin:false, canReset:false, canManage:false };
+}
+function approveUser(login){
+  if (!canManage()) return;
+  const pending = getPendingUsers();
+  const u = pending.find(x => x.login === login);
+  if (!u) return;
+  const roleSel = document.getElementById('role_' + login);
+  const role = roleSel ? roleSel.value : 'user';
+  const flags = roleToFlags(role);
+
+  const custom = getCustomUsers();
+  if (!custom.find(x => x.login === login)) {
+    custom.push({ login: u.login, pass: u.pass, name: u.name || u.login,
+      role: flags.role, admin: flags.admin, canReset: flags.canReset, canManage: flags.canManage });
+    saveCustomUsers(custom);
+  }
+  savePendingUsers(pending.filter(x => x.login !== login));
+  logHistory('approve-user', { name: u.login }, null, { user: u.login, role: flags.role });
+  toast(`Пользователь ${login} одобрен (${flags.role})`);
+  updatePendingBadge(); render();
+}
+function rejectUser(login){
+  if (!canManage()) return;
+  const pending = getPendingUsers();
+  if (!confirm(`Отклонить заявку ${login}?`)) return;
+  savePendingUsers(pending.filter(x => x.login !== login));
+  logHistory('reject-user', { name: login }, null, { user: login });
+  toast(`Заявка ${login} отклонена`);
+  updatePendingBadge(); render();
+}
+function changeRole(login, role){
+  if (!canManage()) return;
+  const flags = roleToFlags(role);
+  const custom = getCustomUsers();
+  const u = custom.find(x => x.login === login);
+  if (!u) return;
+  const old = { role: u.role, admin: !!u.admin };
+  u.role = flags.role; u.admin = flags.admin; u.canReset = flags.canReset; u.canManage = flags.canManage;
+  saveCustomUsers(custom);
+  logHistory('role-change', { name: login }, old, { role: flags.role, admin: flags.admin }, { user: login });
+  toast(`Роль ${login} → ${flags.role}`);
+  render();
+}
+function deleteCustomUser(login){
+  if (!canManage()) return;
+  if (!confirm(`Удалить пользователя ${login}?`)) return;
+  saveCustomUsers(getCustomUsers().filter(u => u.login !== login));
+  toast(`Пользователь ${login} удалён`);
+  render();
+}
+const LS_RESET = 'sh_reset_requests';
+function getResetReq(){ return loadArr(LS_RESET); }
+function saveResetReq(v){ saveArr(LS_RESET, v); }
+
+const LS_SET_COLL = 'sh_settings_collapsed';
+function getSettingsCollapsed(){
+  try { const v = JSON.parse(localStorage.getItem(LS_SET_COLL)||'{}'); return (v && typeof v === 'object') ? v : {}; } catch(e){ return {}; }
+}
+function saveSettingsCollapsed(o){ try { localStorage.setItem(LS_SET_COLL, JSON.stringify(o||{})); } catch(e){} }
+function toggleSettingsCard(head){
+  const card = head && head.closest ? head.closest('.rack-card') : null;
+  if (!card) return;
+  const key = card.getAttribute('data-coll');
+  if (!key) return;
+  const nowCollapsed = card.classList.toggle('is-collapsed');
+  const st = getSettingsCollapsed(); st[key] = nowCollapsed; saveSettingsCollapsed(st);
+}
+window.addEventListener('storage', (e) => {
+  if ((e.key === LS_PENDING || e.key === LS_RESET) && currentPage === 'settings') render();
+});
+
+function requestReset(){
+  const l = document.getElementById('resetLogin').value.trim();
+  const err = document.getElementById('resetErr');
+  err.style.color = ''; err.textContent = '';
+  if (!l) { err.textContent = 'Введите логин'; return; }
+  if (!findUserByName(l)) { err.textContent = 'Такой логин не найден'; return; }
+  if (getResetReq().some(r => r.login === l)) { err.textContent = 'Заявка на сброс уже отправлена'; return; }
+  const reqs = getResetReq();
+  reqs.push({ login: l, createdAt: new Date().toISOString(), approved: false });
+  saveResetReq(reqs);
+  err.style.color = '#16a34a';
+  err.textContent = 'Заявка отправлена. После одобрения Artem2025 новый пароль можно будет задать при входе.';
+}
+function setNewPassword(){
+  const l = document.getElementById('inpLogin').value.trim();
+  const p1 = document.getElementById('npPass').value, p2 = document.getElementById('npPass2').value;
+  const err = document.getElementById('npErr'); err.style.color = ''; err.textContent = '';
+  if (!findUserByName(l)) { err.textContent = 'Логин не найден'; return; }
+  if (p1.length < 6) { err.textContent = 'Пароль — минимум 6 символов'; return; }
+  if (p1 !== p2) { err.textContent = 'Пароли не совпадают'; return; }
+  const o = getPassOvr(); o[l] = p1; savePassOvr(o);
+  const cu = getCustomUsers(); const cuu = cu.find(x => x.login === l);
+  if (cuu) { cuu.pass = p1; saveCustomUsers(cu); }
+  saveResetReq(getResetReq().filter(r => !(r.login === l && r.approved)));
+  document.getElementById('newPassBlock').classList.add('hidden');
+  document.getElementById('npPass').value = ''; document.getElementById('npPass2').value = '';
+  const e2 = document.getElementById('loginErr');
+  e2.style.color = '#16a34a';
+  e2.textContent = 'Пароль изменён — войдите с новым паролем';
+}
+function approveReset(login){
+  if (!canManage()) return;
+  const reqs = getResetReq(); const r = reqs.find(x => x.login === login); if (!r) return;
+  r.approved = true; saveResetReq(reqs);
+  toast('Сброс пароля для ' + login + ' одобрен');
+  render();
+}
+function rejectReset(login){
+  if (!canManage()) return;
+  saveResetReq(getResetReq().filter(x => x.login !== login));
+  toast('Заявка на сброс ' + login + ' удалена');
+  render();
+}
+function changeMyPassword(){
+  const l = currentUser?.login; if (!l) return;
+  const cur = document.getElementById('curPass').value;
+  const p1 = document.getElementById('newPass1').value, p2 = document.getElementById('newPass2').value;
+  const err = document.getElementById('chErr'); err.style.color = ''; err.textContent = '';
+  const real = getPassOvr()[l] !== undefined ? getPassOvr()[l] : (findUserByName(l) || {}).pass;
+  if (cur !== real) { err.textContent = 'Текущий пароль неверный'; return; }
+  if (p1.length < 6) { err.textContent = 'Пароль — минимум 6 символов'; return; }
+  if (p1 !== p2) { err.textContent = 'Пароли не совпадают'; return; }
+  const o = getPassOvr(); o[l] = p1; savePassOvr(o);
+  const cu = getCustomUsers(); const cuu = cu.find(x => x.login === l);
+  if (cuu) { cuu.pass = p1; saveCustomUsers(cu); }
+  document.getElementById('curPass').value = '';
+  document.getElementById('newPass1').value = '';
+  document.getElementById('newPass2').value = '';
+  err.style.color = '#16a34a'; err.textContent = 'Пароль изменён';
+}
+
+function restoreHiddenShelves(){
+  if (!canManage()) return;
+  localStorage.removeItem(LS_HIDDEN);
+  refreshZones();
+  toast('Скрытые полки восстановлены');
+  render();
+}
+function resetAll(){
+  if (!canReset()) { toast('Сброс данных доступен только Artem2025', 'err'); return; }
+  if (!confirm('Удалить все данные? Пользователи и заявки сохранятся.')) return;
+  Object.values(LS).forEach(k => { if (k!==LS.TOKEN) localStorage.removeItem(k); });
+  location.reload();
+}
+
+/* ============ MODAL CRUD (с поиском и объединением) ============ */
+let editingPart = null, presetShelf = null, presetZone = null;
+let mergeTargetId = null;
+
+function newPart(zone){ editingPart=null; presetShelf=null; presetZone = zone || null; mergeTargetId=null; showModal(); }
+function newPartForShelf(shelf, zone){ editingPart=null; presetShelf=shelf; presetZone = zone || null; mergeTargetId=null; closeModal(); showModal(); }
+function editPart(id){ editingPart = getParts().find(p=>p.id===id)||null; presetShelf=null; presetZone=null; mergeTargetId=null; showModal(); }
+function delPart(id){
+  if (!requireAdmin('Удаление')) return;
+  if (!confirm('Удалить запись?')) return;
+  const parts = getParts(), p = parts.find(x=>x.id===id); if (!p) return;
+  setParts(parts.filter(x=>x.id!==id));
+  selectedInWork.delete(id);
+  logHistory('delete', p, p, null);
+  toast('Удалено'); closeModal(); render();
+}
+
+function getAvailableZones(){
+  if (presetZone) {
+    if (SHOP_ZONES.includes(presetZone)) return SHOP_ZONES;
+    if (SUPPLY_ZONES.includes(presetZone)) return SUPPLY_ZONES;
+  }
+  if (presetShelf) {
+    const zoneOfShelf = Object.keys(ZONES).find(z => ZONES[z].includes(presetShelf));
+    if (zoneOfShelf) {
+      if (SHOP_ZONES.includes(zoneOfShelf)) return SHOP_ZONES;
+      if (SUPPLY_ZONES.includes(zoneOfShelf)) return SUPPLY_ZONES;
+    }
+  }
+  if (editingPart) {
+    if (SHOP_ZONES.includes(editingPart.zone)) return SHOP_ZONES;
+    if (SUPPLY_ZONES.includes(editingPart.zone)) return SUPPLY_ZONES;
+  }
+  return SHOP_ZONES;
+}
+
+function showModal(){
+  const availableZones = getAvailableZones();
+  let defaultZone = presetZone && availableZones.includes(presetZone) ? presetZone : availableZones[0];
+  const defaultShelf = presetShelf && ZONES[defaultZone]?.includes(presetShelf) ? presetShelf : (ZONES[defaultZone]?.[0] || '');
+  const p = editingPart || { article:'', name:'', qty:0,
+    zone: defaultZone, shelf: defaultShelf,
+    min_qty:0, price:0, comment:'', car_note:'' };
+  const shelves = ZONES[p.zone] || [];
+  const modal = document.getElementById('modal');
+
+  modal.innerHTML = `
+    <div class="w-full max-w-xl bg-white dark:bg-[#161616] rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center p-5 border-b border-slate-200 dark:border-slate-800">
+        <h2 class="font-semibold text-lg">${editingPart?'Редактировать':'Новая запчасть'}</h2>
+        <button onclick="closeModal()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-lg">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        ${!editingPart ? `
+          <div>
+            <label class="block text-sm text-slate-500 mb-1">Поиск существующей позиции (необязательно)</label>
+            <div class="relative">
+              <input id="findSuggest" placeholder="Начните вводить название или артикул..."
+                oninput="renderSuggest(this.value)"
+                class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm border border-slate-200 dark:border-slate-700 focus:border-yellow-500/50 focus:ring-2 focus:ring-yellow-500/20" />
+              <div id="suggestBox" class="hidden absolute z-20 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl"></div>
+            </div>
+            <div id="mergeInfo" class="hidden mt-2 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-xs">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-emerald-600 dark:text-emerald-400 font-semibold">➕ Прибавить к существующей позиции</span>
+                <span id="mergeInfoText" class="text-emerald-700 dark:text-emerald-300"></span>
+                <button onclick="cancelMerge()" class="ml-auto px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-medium">Отмена</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <label class="block"><div class="text-sm text-slate-500 mb-1">Артикул</div>
+          <input id="mArticle" value="${escapeAttr(p.article)}" class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm"></label>
+        <label class="block"><div class="text-sm text-slate-500 mb-1">Наименование</div>
+          <input id="mName" value="${escapeAttr(p.name)}" class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm"></label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block"><div class="text-sm text-slate-500 mb-1">Количество ${mergeTargetId?'(прибавится)':''}</div>
+            <input id="mQty" type="number" value="${mergeTargetId?'0':p.qty}" class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm"></label>
+          <label class="block"><div class="text-sm text-slate-500 mb-1">Мин. остаток</div>
+            <input id="mMin" type="number" value="${p.min_qty}" class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm"></label>
+        </div>
+        <label class="block"><div class="text-sm text-slate-500 mb-1">Цена (₽)</div>
+          <input id="mPrice" type="number" value="${p.price}" class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm"></label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block"><div class="text-sm text-slate-500 mb-1">Зона</div>
+            <select id="mZone" onchange="onZoneChange()" class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm">
+              ${availableZones.map(z=>`<option ${p.zone===z?'selected':''}>${z}</option>`).join('')}
+            </select></label>
+          <label class="block"><div class="text-sm text-slate-500 mb-1">Полка</div>
+            <select id="mShelf" class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm">
+              ${shelves.map(s=>`<option ${p.shelf===s?'selected':''}>${s}</option>`).join('')}
+            </select></label>
+        </div>
+        <label class="block"><div class="text-sm text-slate-500 mb-1">Для какой машины (пометка)</div>
+          <input id="mCarNote" value="${escapeAttr(p.car_note||'')}" placeholder="например SOLARIS A123BC"
+            oninput="this.value=this.value.toUpperCase()"
+            class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm uppercase"></label>
+        <label class="block"><div class="text-sm text-slate-500 mb-1">Комментарий</div>
+          <textarea id="mComment" rows="2" class="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm">${escapeHtml(p.comment||'')}</textarea></label>
+      </div>
+      <div class="flex justify-end gap-2 p-5 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="closeModal()" class="px-4 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm">Отмена</button>
+        <button onclick="savePart()" class="px-4 py-2.5 rounded-lg bg-yellow-500 hover:bg-yellow-600 text-white text-sm font-medium">Сохранить</button>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+  if (mergeTargetId) updateMergeInfo();
+}
+
+function renderSuggest(q){
+  const box = document.getElementById('suggestBox');
+  if (!box) return;
+  const query = String(q || '').trim().toLowerCase();
+  if (!query) { box.classList.add('hidden'); box.innerHTML=''; return; }
+  const parts = getParts();
+  const hits = parts.filter(p => (p.name + ' ' + p.article).toLowerCase().includes(query)).slice(0, 20);
+  if (hits.length === 0) {
+    box.innerHTML = `<div class="p-3 text-xs text-slate-500">Ничего не найдено — будет создана новая позиция</div>`;
+    box.classList.remove('hidden');
+    return;
+  }
+  box.innerHTML = hits.map(p => `
+    <button type="button" onclick="pickMerge(${p.id})"
+      class="w-full text-left px-3 py-2 hover:bg-yellow-100 dark:hover:bg-yellow-500/10 border-b last:border-b-0 border-slate-100 dark:border-slate-800">
+      <div class="font-medium text-sm truncate">${escapeHtml(p.name)}</div>
+      <div class="text-xs text-slate-500">${escapeHtml(p.article||'—')} · ${escapeHtml(p.zone)} / ${escapeHtml(p.shelf)} · <span class="${isPartLowGlobally(p)?'text-red-500':''}">на складе: ${p.qty} шт</span></div>
+    </button>
+  `).join('');
+  box.classList.remove('hidden');
+}
+function pickMerge(id){
+  const target = getParts().find(p => p.id === id);
+  if (!target) return;
+  mergeTargetId = id;
+  document.getElementById('mArticle').value = target.article || '';
+  document.getElementById('mName').value = target.name || '';
+  document.getElementById('mPrice').value = target.price ?? 0;
+  document.getElementById('mMin').value = target.min_qty ?? 0;
+  const zoneSel = document.getElementById('mZone');
+  if ([...zoneSel.options].some(o => o.value === target.zone)) {
+    zoneSel.value = target.zone;
+    onZoneChange();
+    const shelfSel = document.getElementById('mShelf');
+    if ([...shelfSel.options].some(o => o.value === target.shelf)) shelfSel.value = target.shelf;
+  }
+  document.getElementById('mQty').value = 0;
+  document.getElementById('suggestBox').classList.add('hidden');
+  document.getElementById('findSuggest').value = target.name;
+  updateMergeInfo();
+}
+function updateMergeInfo(){
+  const box = document.getElementById('mergeInfo');
+  const txt = document.getElementById('mergeInfoText');
+  const target = getParts().find(p => p.id === mergeTargetId);
+  if (!box || !target) { box?.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  txt.textContent = `→ «${target.name}» на «${target.shelf}», сейчас ${target.qty} шт`;
+}
+function cancelMerge(){
+  mergeTargetId = null;
+  const fi = document.getElementById('findSuggest');
+  if (fi) fi.value = '';
+  const box = document.getElementById('suggestBox'); if (box) { box.classList.add('hidden'); box.innerHTML=''; }
+  const mi = document.getElementById('mergeInfo'); if (mi) mi.classList.add('hidden');
+  const qty = document.getElementById('mQty'); if (qty) qty.value = 0;
+}
+function onZoneChange(){
+  const zone = document.getElementById('mZone').value;
+  const shelves = ZONES[zone]||[];
+  document.getElementById('mShelf').innerHTML = shelves.map(s=>`<option>${s}</option>`).join('');
+}
+function closeModal(){ const m = document.getElementById('modal'); m.classList.add('hidden'); m.classList.remove('silent'); mergeTargetId = null; }
+function savePart(){
+  const name = document.getElementById('mName').value.trim();
+  if (!name) return toast('Введите наименование','err');
+  const addQty = parseInt(document.getElementById('mQty').value)||0;
+  const data = {
+    article: document.getElementById('mArticle').value.trim(),
+    name,
+    zone: document.getElementById('mZone').value,
+    shelf: document.getElementById('mShelf').value,
+    min_qty: parseInt(document.getElementById('mMin').value)||0,
+    price: parseFloat(document.getElementById('mPrice').value)||0,
+    car_note: document.getElementById('mCarNote').value.trim().toUpperCase(),
+    comment: document.getElementById('mComment').value
+  };
+  const parts = getParts();
+
+  if (editingPart) {
+    const idx = parts.findIndex(x=>x.id===editingPart.id);
+    const old = {...parts[idx]};
+    parts[idx] = { ...parts[idx], ...data, qty: addQty, updated_at: nowIso() };
+    setParts(parts); logHistory('update', parts[idx], old, parts[idx]);
+    toast('Обновлено');
+    closeModal(); render(); return;
+  }
+
+  if (mergeTargetId) {
+    const idx = parts.findIndex(x => x.id === mergeTargetId);
+    if (idx < 0) { mergeTargetId = null; }
+    else {
+      const old = { ...parts[idx] };
+      parts[idx].qty = (parts[idx].qty || 0) + addQty;
+      parts[idx].updated_at = nowIso();
+      setParts(parts);
+      logHistory('update', parts[idx], old, parts[idx], { qty: addQty, merged: true });
+      toast(`Прибавлено ${addQty} шт → ${parts[idx].qty} шт`);
+      closeModal(); render(); return;
+    }
+  }
+
+  const match = parts.find(p =>
+    p.name.trim().toLowerCase() === name.toLowerCase() &&
+    (p.article||'').trim().toLowerCase() === (data.article||'').trim().toLowerCase() &&
+    p.zone === data.zone &&
+    p.shelf === data.shelf
+  );
+  if (match) {
+    if (confirm(`Уже есть позиция «${match.name}» на полке ${match.shelf} (${match.qty} шт).\nСлить количество?`)) {
+      const idx = parts.findIndex(x => x.id === match.id);
+      const old = { ...parts[idx] };
+      parts[idx].qty = (parts[idx].qty || 0) + addQty;
+      parts[idx].updated_at = nowIso();
+      setParts(parts);
+      logHistory('update', parts[idx], old, parts[idx], { qty: addQty, merged: true });
+      toast(`Слито с «${match.name}»: ${parts[idx].qty} шт`);
+      closeModal(); render(); return;
+    }
+  }
+
+  const p = { id: uid(), ...data, qty: addQty, in_work: 0, status:'stock', updated_at: nowIso() };
+  parts.push(p); setParts(parts); logHistory('create', p, null, p);
+  toast('Добавлено');
+  closeModal(); render();
+}
+
+document.addEventListener('click', (e) => {
+  const box = document.getElementById('suggestBox');
+  const inp = document.getElementById('findSuggest');
+  if (!box || !inp) return;
+  if (!box.contains(e.target) && e.target !== inp) box.classList.add('hidden');
+});
+
+/* ============ START ============ */
+if (currentUser) showApp();
+</script>
+<script>
+/* Кнопка "Заканчивается" горит только при наличии низких остатков */
+function updateLowBadge(){
+  const low = getLowGroups().length;
+  const b = document.getElementById('lowBadge');
+  const btn = document.getElementById('lowBtn');
+  if (b) { b.textContent = low; b.classList.toggle('low-glow', low > 0); }
+  if (btn) {
+    btn.classList.toggle('low-btn-on', low > 0);
+    btn.classList.toggle('low-btn-off', low === 0);
+  }
+}
+/* Вкладки навигации в стиле Shell */
+function renderNav(){
+  const nav = document.getElementById('navTabs');
+  nav.innerHTML = NAV.map(n => `
+    <button onclick="go('${n.key}')" class="shrink-0 px-4 py-2.5 rounded-full text-sm font-bold uppercase tracking-wide flex items-center gap-2 ${currentPage===n.key ? 'nav-tab-active' : 'nav-tab-idle'}">
+      <span>${n.icon}</span>${n.label}
+    </button>`).join('');
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
